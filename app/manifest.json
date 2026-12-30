@@ -1,0 +1,1 @@
+{"name": "Card Gallery", "short_name": "Gallery", "start_url": "/", "display": "standalone", "background_color": "#f3f5f6", "theme_color": "#f3f5f6", "icons": [{"src": "/icon.png", "sizes": "180x180", "type": "image/png"}]}

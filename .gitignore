@@ -1,0 +1,16 @@
+# Saved things, and the downloaded models
+data/
+helper/
+.env
+
+# Card lists made by other people. The app downloads its own copies
+tests/catalogue/
+
+# What Python and the tests leave behind
+__pycache__/
+*.log
+*.out
+/[a-z]/
+/*.png
+/pt/
+*.srv

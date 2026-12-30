@@ -1,0 +1,8 @@
+line-length = 140
+target-version = "py313"
+exclude = ["v*", "raw*"]
+[lint]
+select = ["E", "F", "W", "B", "I", "UP", "SIM", "PERF", "C4", "RUF100"]
+ignore = ["E501", "E731", "E741", "UP031", "B904", "B023", "B008", "SIM108", "SIM115", "PERF401"]
+[lint.per-file-ignores]
+"app/server.py" = ["E402"]  # Pillow lives in the data folder, so its path has to be added before the other parts load

@@ -1,0 +1,29 @@
+services:
+  # The app itself: http://YOUR-SERVER:8090
+  gallery:
+    image: python:3.13-alpine
+    container_name: gallery
+    init: true
+    user: "1000:1000"
+    command: python -u /app/server.py
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data
+    restart: unless-stopped
+
+  # The edge finder for Paint this. No ports, so only the gallery can reach it.
+  # It uses about 1.2 GB of memory while they're circling things, and gives it back after five quiet minutes.
+  helper:
+    image: python:3.13-slim
+    container_name: gallery-helper
+    init: true
+    user: "1000:1000"
+    command: python -u /app/helper.py
+    volumes:
+      - ./app:/app:ro
+      - ./helper:/helper
+    mem_limit: 2500m
+    cpu_shares: 512 # steps aside when anything else is busy
+    restart: unless-stopped

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Card Gallery</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gallery">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<link rel="preload" href="/font.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="main"></main>
+<nav aria-label="Main">
+<a href="#discover"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="11.5" height="16" rx="2"/><path d="M5 6.5v12A2.5 2.5 0 0 0 7.500 21H15"/></svg><span>Discover</span></a>
+<a href="#packs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 3h13v18h-13zM5.500 7h13M9 13h6"/></svg><span>Packs</span></a>
+<a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>Find</span></a>
+<a href="#loved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9a4.2 4.2 0 0 1 8-2 4.2 4.2 0 0 1 8 2c0 6-8 11-8 11Z"/></svg><span>Loved</span></a>
+<a href="#news"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></svg><i id="newsDot" hidden></i><span>News</span></a>
+</nav>
+<div id="toast" role="status"></div>
+<div id="banner" role="status" inert></div>
+<dialog id="full" aria-label="Full screen card"></dialog>
+<dialog id="ask" aria-labelledby="askt"></dialog>
+<script src="/app.js"></script>
+</body>
+</html>

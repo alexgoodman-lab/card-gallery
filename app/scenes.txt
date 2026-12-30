@@ -1,0 +1,66 @@
+# kind | title | artist | columns | set:number ... in reading order
+big|Connecting World|HYOGONOSUKE|3|Paldean Fates:31, Obsidian Flames:8, Paradox Rift:152, Paldea Evolved:42, Paldea Evolved:96, Paradox Rift:91, Obsidian Flames:180, Scarlet & Violet:151, Paradox Rift:30
+big|Everyone's Habitat|Teeziro|3|Surging Sparks:105, Surging Sparks:71, Twilight Masquerade:75, Twilight Masquerade:30, Surging Sparks:111, Surging Sparks:43, Shrouded Fable:28, Temporal Forces:129, Stellar Crown:57
+big|Secret Stairway|Ayako Ozaki|2|Destined Rivals:156, Destined Rivals:57, Destined Rivals:90, Journey Together:35, Journey Together:4, Destined Rivals:29
+big|A crowded meadow|Kouki Saitou|3|Crown Zenith:GG26, Crown Zenith:GG27, Crown Zenith:GG28, Crown Zenith:GG29, Crown Zenith:GG30, Crown Zenith:GG31, Crown Zenith:GG32, Crown Zenith:GG33, Crown Zenith:GG34
+big|Rainbow Island|Keiko Fukuyama|3|Southern Islands:1, Southern Islands:2, Southern Islands:3, Southern Islands:4, Southern Islands:5, Southern Islands:6, Southern Islands:7, Southern Islands:8, Southern Islands:9
+big|Tropical Island|Naoyo Kimura|3|Southern Islands:10, Southern Islands:11, Southern Islands:12, Southern Islands:13, Southern Islands:14, Southern Islands:15, Southern Islands:16, Southern Islands:17, Southern Islands:18
+big|Greninja in four pieces|Shin Nagasawa|2|SWSH Black Star Promos:SWSH155, SWSH Black Star Promos:SWSH156, SWSH Black Star Promos:SWSH157, SWSH Black Star Promos:SWSH158
+big|Mewtwo in four pieces|AKIRA EGAWA|2|SWSH Black Star Promos:SWSH159, SWSH Black Star Promos:SWSH160, SWSH Black Star Promos:SWSH161, SWSH Black Star Promos:SWSH162
+big|Morpeko in four pieces|Mitsuhiro Arita|2|SWSH Black Star Promos:SWSH215, SWSH Black Star Promos:SWSH216, SWSH Black Star Promos:SWSH217, SWSH Black Star Promos:SWSH218
+trio|First partners of Kanto|Saboteri|3|MEP Black Star Promos:37, MEP Black Star Promos:38, MEP Black Star Promos:39
+trio|First partners of Johto|Saboteri|3|MEP Black Star Promos:46, MEP Black Star Promos:47, MEP Black Star Promos:48
+trio|First partners of Hoenn|Saboteri|3|MEP Black Star Promos:55, MEP Black Star Promos:56, MEP Black Star Promos:57
+trio|First partners of Sinnoh|Saboteri|3|MEP Black Star Promos:40, MEP Black Star Promos:41, MEP Black Star Promos:42
+trio|First partners of Unova|Saboteri|3|MEP Black Star Promos:49, MEP Black Star Promos:50, MEP Black Star Promos:51
+trio|First partners of Kalos|Saboteri|3|MEP Black Star Promos:58, MEP Black Star Promos:59, MEP Black Star Promos:60
+trio|First partners of Alola|Saboteri|3|MEP Black Star Promos:43, MEP Black Star Promos:44, MEP Black Star Promos:45
+trio|First partners of Galar|Saboteri|3|MEP Black Star Promos:52, MEP Black Star Promos:53, MEP Black Star Promos:54
+trio|First partners of Paldea|Saboteri|3|MEP Black Star Promos:61, MEP Black Star Promos:62, MEP Black Star Promos:63
+trio|Three legendary birds|mashu|3|30th Celebration:130, 30th Celebration:132, 30th Celebration:133
+trio|Birds in flight|Toshinao Aoki|3|Supreme Victors:148, Supreme Victors:150, Supreme Victors:149
+trio|Regigigas, Arceus and White Kyurem|Shin Nagasawa|3|XY Black Star Promos:XY82, XY Black Star Promos:XY83, XY Black Star Promos:XY81
+trio|Darumaka, Axew and Scraggy|Akira Komayama|3|BW Black Star Promos:BW18, BW Black Star Promos:BW26, BW Black Star Promos:BW25
+trio|Lugia, Ho-Oh and Skarmory|Aya Kusube|3|Neo Revelation:20, Neo Revelation:18, Neo Revelation:23
+trio|Entei, Suicune and Raikou|Naoyo Kimura|3|Neo Revelation:17, Neo Revelation:27, Neo Revelation:22
+trio|Sudowoodo, Sneasel and Celebi|Sumiyoshi Kizuki|3|Neo Revelation:26, Neo Revelation:24, Neo Revelation:16
+trio|Turtwig, Chimchar and Piplup|Naoyo Kimura|3|Majestic Dawn:78, Majestic Dawn:57, Majestic Dawn:72
+pair|Breakfast with Plusle and Minun|OKACHEKE|2|Paradox Rift:193, Paradox Rift:194
+pair|Latios and Latias at sunset|OKACHEKE|2|Surging Sparks:203, Surging Sparks:239
+pair|Slither Wing and Iron Moth|Takeshi Nakamura|2|Paradox Rift:203, Paradox Rift:187
+pair|Deerling and Sawsbuck|Susumu Maeya|2|Temporal Forces:165, Temporal Forces:166
+pair|The treasure wall|Akira Komayama|1|Paradox Rift:252, Paradox Rift:198
+pair|Hanging by a thread|Miki Tanaka|1|Scarlet & Violet:243, Scarlet & Violet:199
+pair|Legendary Pyroduct|akagi|2|Delta Reign:94, Delta Reign:95
+pair|Legendary Summit|nagimiso|2|Delta Reign:96, Delta Reign:97
+pair|Legendary Trench|danciao|2|Delta Reign:98, Delta Reign:99
+pair|Silvally and Gladion|DOM|2|Pitch Black:95, Pitch Black:118
+pair|Eevee and Vaporeon|so-taro|2|Shining Fates:52, SWSH Black Star Promos:SWSH072
+pair|Flareon and Eevee|You Iribi|2|SWSH Black Star Promos:SWSH041, SWSH Black Star Promos:SWSH042
+pair|Jolteon and Eevee|Yuu Nishida|2|SWSH Black Star Promos:SWSH094, SWSH Black Star Promos:SWSH118
+pair|Zacian and Zamazenta|Kouki Saitou|2|SWSH Black Star Promos:SWSH033, SWSH Black Star Promos:SWSH034
+pair|Seviper and Zangoose|Anesaki Dynamic|2|Chilling Reign:102, Chilling Reign:120
+pair|Ho-Oh and Lugia|Kouki Saitou|2|Celebrations:1, Celebrations:22
+pair|Reshiram and Zekrom|Aya Kusube|2|Celebrations:2, Celebrations:10
+pair|Latias and Latios|Kouki Saitou|2|SM Black Star Promos:SM135, SM Black Star Promos:SM136
+pair|Fireflies|Tomokazu Komiya|2|Primal Clash:17, Primal Clash:18
+pair|Volbeat and Illumise|Saya Tsuruta|2|Celestial Storm:17, Celestial Storm:18
+pair|Plusle and Minun|Akira Komayama|2|Furious Fists:31, Furious Fists:32
+pair|Bulbasaur and Ivysaur's hillside|Sumiyoshi Kizuki|2|Crystal Guardians:45, Crystal Guardians:34
+pair|Cresselia and Darkrai|Wataru Kawahara|2|DP Black Star Promos:DP51, DP Black Star Promos:DP52
+pair|Breloom and Bulbasaur|Kouki Saitou|2|Secret Wonders:45, Secret Wonders:77
+pair|Munchlax and Snorlax|Kagemaru Himeno|2|Rising Rivals:70, Rising Rivals:33
+pair|Cherrim and Cherubi|Saya Tsuruta|2|Supreme Victors:55, Supreme Victors:96
+story|Bulbasaur among the flowers|Yoriyuki Ikegami|3|151:166, 151:167, 151:198
+story|Charmander's climb|miki kudo|3|151:168, 151:169, 151:199
+story|Squirtle's dive|Mitsuhiro Arita|3|151:170, 151:171, 151:200
+story|Dratini takes to the sky|Sanosuke Sakuma|3|151:147, 151:148, 151:149
+story|A family grows with Ralts|Jiro Sasumo|3|Scarlet & Violet:211, Scarlet & Violet:212, Scarlet & Violet:245
+story|Sprigatito's garden|Kouki Saitou|3|Paldea Evolved:196, Paldea Evolved:197, Paldea Evolved:256
+story|Fuecoco goes shopping|kantaro|3|Paldea Evolved:201, Paldea Evolved:202, Paldea Evolved:258
+story|Quaxly at the mirror|Souichirou Gunjima|3|Paldea Evolved:206, Paldea Evolved:207, Paldea Evolved:260
+story|Tinkatink builds a hammer|Tika Matsuno|3|Paldea Evolved:216, Paldea Evolved:217, Paldea Evolved:262
+story|Pidgey follows the signs|Jerky|3|Obsidian Flames:207, Obsidian Flames:208, Obsidian Flames:225
+story|Bulbasaur to Mega Venusaur|mashu|3|Mega Evolution:133, Mega Evolution:134, Mega Evolution:177
+story|Froakie to Mega Greninja|Susumu Maeya|3|Chaos Rising:88, Chaos Rising:89, Chaos Rising:116
+story|Tepig grows up|Kanako Eo|3|Legendary Treasures:25, Legendary Treasures:26, Legendary Treasures:27
