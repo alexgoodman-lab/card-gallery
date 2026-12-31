@@ -93,3 +93,4 @@ Run them one at a time from the main folder. Four of them also need copies of th
 | Headings font | Rounded M+ 1c ([SIL Open Font License](app/font-licence.txt)) |
 
 This is an unofficial fan project for personal use. It isn't connected to Nintendo, Creatures, GAME FREAK or The Pokémon Company, and no card art is stored in this repo.
+The code is under the [MIT License](LICENSE). The font, card data and card art belong to their owners and aren't covered by it.
