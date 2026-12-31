@@ -2084,7 +2084,7 @@ def give(body):
 
 
 def saved_things():
-    """Everything the two of them put in themselves. No private names or keys."""
+    """Everything people put in themselves. No private names or keys."""
     return {
         "loved": load_state(),
         "packs": read("packs.json", {}),

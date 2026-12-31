@@ -3,9 +3,11 @@ service (Storefront Catalog), with photos, prices and stock. Nothing is checked 
 forgotten after 10 minutes, and a store that asks us to slow down is left alone for as long as it says.
 """
 
+import ipaddress
 import json
 import os
 import re
+import socket
 import threading
 import time
 import urllib.error
@@ -30,6 +32,23 @@ file, kept, wait = "", {}, {}
 
 class Quiet(Exception):
     """The store can't be shown right now. The text is shown on the page."""
+
+
+class Stay(urllib.request.HTTPRedirectHandler):
+    """A store that sends us somewhere else isn't followed, so it can't point the gallery at another device at home."""
+
+    def redirect_request(self, *_):
+        return None
+
+
+opener = urllib.request.build_opener(Stay)
+
+
+def public(host):
+    """False if the name leads to this computer, the home network or anywhere else that isn't the open internet."""
+    found = {ipaddress.ip_address(a[4][0].split("%")[0]) for a in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+    found = [getattr(ip, "ipv4_mapped", None) or ip for ip in found]
+    return bool(found) and all(ip.is_global and not ip.is_multicast for ip in found)
 
 
 def start(folder):
@@ -80,7 +99,9 @@ def ask(host, words, limit, cursor=""):
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:
+        if SCHEME == "https://" and not public(host):  # the tests use pretend stores on this computer
+            raise Quiet("inside")
+        with opener.open(req, timeout=25) as r:
             raw = r.read(8_000_000).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         after = str(e.headers.get("Retry-After") or "")
@@ -88,6 +109,8 @@ def ask(host, words, limit, cursor=""):
             wait[host] = time.time() + max(60, min(3600, int(after) if after.isdigit() else 60))
             raise Quiet("busy")
         raise Quiet("closed")
+    except Quiet:
+        raise
     except Exception:
         raise Quiet("away")
     if raw.lstrip().startswith(("event:", "data:")):
@@ -233,9 +256,11 @@ def add(text, name=""):
         got = look(host)
     except Quiet as e:
         raise ValueError(
-            {"busy": "That store is busy right now. Try again in a minute.", "away": "That store didn't answer. Check the address."}.get(
-                str(e), "That store's shelf can't be shown here. It may use a different kind of website."
-            )
+            {
+                "busy": "That store is busy right now. Try again in a minute.",
+                "away": "That store didn't answer. Check the address.",
+                "inside": "That address leads somewhere on your own network, not to a store.",
+            }.get(str(e), "That store's shelf can't be shown here. It may use a different kind of website.")
         )
     if not got["items"]:
         raise ValueError("No sealed Pokémon products turned up there.")
