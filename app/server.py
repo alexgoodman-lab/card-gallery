@@ -75,6 +75,7 @@ import admin
 import alerts
 import paint
 import paint_pages
+import plans
 import stores
 import track
 import watch
@@ -85,6 +86,7 @@ stores.start(DATA)
 track.start(DATA)
 admin.start(DATA)
 paint.start(DATA)
+plans.start(DATA)
 watch.start(DATA)
 alerts.start(DATA)
 watch.tell = alerts.restocks
@@ -661,34 +663,86 @@ def reset_loved(body):
     return []
 
 
-def next_card(first, by_admin, abroad=False):
-    """A random card. On opening the app, a card picked as a surprise comes first."""
-    with lock:
-        s = load_state()
-        if first and not by_admin and s["gifts"]:
-            gift = s["gifts"].pop(0)
+def is_stored(cid):
+    """Whether a card's details are already here, so it can be shown without the internet."""
+    path = "/cards/" + urllib.parse.quote(cid, safe="")
+    return world.is_ours(cid) or os.path.exists(os.path.join(CACHE, hashlib.sha256(path.encode()).hexdigest() + ".json"))
+
+
+def open_gift():
+    """The first waiting card that can be shown right now. It only counts as given once its details are here."""
+    for gift in load_state()["gifts"]:
+        if time.time() - offline[0] < 300 and not is_stored(gift["id"]):
+            continue
+        try:
+            shown = card(gift["id"])
+        except Exception as e:
+            if not isinstance(e, NotFound):
+                offline[0] = time.time()
+            print("a picked card has to wait:", gift["id"], repr(e), flush=True)
+            continue
+        with lock:
+            s = load_state()
+            if gift not in s["gifts"]:
+                continue
+            s["gifts"].remove(gift)
             s["notes"].insert(0, dict(gift, day=datetime.date.today().isoformat()))
             save(STATE, s)
-            return dict(card(gift["id"]), why="", note=gift.get("note", ""))
+        return dict(shown, why="", note=gift.get("note", ""))
+    return None
+
+
+offline = [0.0]  # when the catalogue last didn't answer. For five minutes after that, only stored cards are picked
+
+
+def next_card(first, by_admin, abroad=False):
+    """A random card. On opening the app, a card picked as a surprise comes first."""
+    if first and not by_admin and (gift := open_gift()):
+        return gift
+    s = load_state()
     gone = admin.hidden()
     skip = {c["id"] for c in s["loved"]} | set(s["recent"]) | gone
     pool = [c for c in physical(fetch(query(rarity="Illustration rare"))) if c["image"] and c["id"] not in gone]
     artists = sorted({c["artist"] for c in s["loved"] if c.get("artist")})
-    pick, why = None, ""
-    if artists and random.random() < 0.45:
-        name = random.choice(artists)
-        own = [c for c in by_artist(name) if c["image"] and c["id"] not in skip]
-        if own:
-            pick, why = random.choice(own), "Because you love " + name
-    if not pick and abroad and random.random() * 100 < admin.read()["abroad"]:
-        far = [i for i in world.art("jp" if random.random() < 0.65 else "cn") if i not in skip]
-        pick = {"id": random.choice(far)} if far else None
-    if not pick:
-        pick = random.choice([c for c in pool if c["id"] not in skip] or pool)
-    out = dict(card(pick["id"]), why=why)
+
+    def one():
+        stored_only = time.time() - offline[0] < 300
+        if stored_only:
+
+            def ready(cid):
+                return cid not in skip and is_stored(cid)
+        else:
+
+            def ready(cid):
+                return cid not in skip
+
+        if artists and random.random() < 0.45:
+            name = random.choice(artists)
+            own = [c for c in by_artist(name) if c["image"] and ready(c["id"])]
+            if own:
+                return random.choice(own)["id"], "Because you love " + name
+        if abroad and random.random() * 100 < admin.read()["abroad"]:
+            far = [i for i in world.art("jp" if random.random() < 0.65 else "cn") if i not in skip]
+            if far:
+                return random.choice(far), ""
+        near = [c["id"] for c in pool if ready(c["id"])]
+        if not near and stored_only:  # seen lately is better than nothing, and so is a card from abroad
+            near = [c["id"] for c in pool if is_stored(c["id"])] or [i for i in world.art("jp") if i not in skip]
+        return random.choice(near or [c["id"] for c in pool]), ""
+
+    for tries_left in range(7, -1, -1):
+        try:
+            chosen, why = one()
+            out = dict(card(chosen), why=why)
+            break
+        except Exception as e:
+            if not isinstance(e, NotFound):
+                offline[0] = time.time()
+            if not tries_left:
+                raise
     with lock:
         s = load_state()
-        s["recent"] = (s["recent"] + [pick["id"]])[-max(20, min(400, len(pool) // 2)) :]
+        s["recent"] = (s["recent"] + [chosen])[-max(20, min(400, len(pool) // 2)) :]
         save(STATE, s)
     return out
 
@@ -2039,6 +2093,7 @@ def saved_things():
         "real cards": dict(owned(), ticked=read("have.json", {})),
         "settings": admin.read(),
         "painting": paint.read(),
+        "wanted and binder pages": plans.read(),
     }
 
 
@@ -2206,7 +2261,11 @@ def store_shelf(host, words, only=""):
     except KeyError:
         raise NotFound()
     except stores.Quiet as e:
-        return {"trouble": str(e), "items": [], "store": next(s for s in stores.everyone() if s["host"] == host)}
+        return {
+            "trouble": str(e),
+            "items": [],
+            "store": next((s for s in stores.everyone() if s["host"] == host), {"name": host, "host": host}),
+        }
 
 
 def spotted(eid):
@@ -2284,6 +2343,21 @@ KINDS = {
     "woff2": "font/woff2",
 }
 JSON_KIND = "application/json; charset=utf-8"
+# Printed pages are only kept for a while. Opening an old one shows this.
+EXPIRED = b"""<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Page expired</title>
+<link rel="stylesheet" href="/style.css">
+<main class="page">
+<div class="empty">
+<h1>This page has expired</h1>
+<p>Pages to print are only kept for about an hour. Your painting is still saved, so open it and make them again.</p>
+<a class="btn main" href="/#loved/painting">Go to your paintings</a>
+</div>
+</main>
+"""
 WORTH_SHRINKING = 1000  # bytes; smaller answers gain nothing from compression
 
 page_files = {}  # path: (when it was changed, its fingerprint, the file, the file compressed)
@@ -2327,6 +2401,7 @@ def digits(text, most):
 # What the page can ask for. Each function gets the words after the "?" as a dictionary of text, where a missing one is "".
 QUESTIONS = {
     "/api/loved": lambda q: load_state()["loved"],
+    "/api/plans": lambda q: plans.view(mine()),
     "/api/gifts": lambda q: load_state()["gifts"],
     "/api/notes": lambda q: load_state()["notes"],
     "/api/similar": lambda q: similar(q["id"]),
@@ -2364,6 +2439,7 @@ QUESTIONS = {
 CHANGES = {
     "/api/next": lambda b: next_card(bool(b.get("first")), bool(b.get("admin")), bool(b.get("abroad"))),
     "/api/loved": lambda b: love(b),
+    "/api/plans": plain(lambda b: plans.change(b, mine(), card, lambda: load_state()["loved"])),
     "/api/have": lambda b: set_have(b),
     "/api/gift": lambda b: give(b),
     "/api/undo": lambda b: undo_import(),
@@ -2506,7 +2582,7 @@ class Handler(BaseHTTPRequestHandler):
             if file := paint_pages.files.get(m.group(1)):
                 name, kind, data, _ = file
                 return self.send_download(name, kind, data, save=bool(q["save"]))
-            return self.send(404, {"error": "That file has expired. Make it again."})
+            return self.send(404, EXPIRED, KINDS["html"])
         if m := re.match(r"^/alt/([01])/(low|high)/(.+)$", path):
             try:
                 return self.send_elsewhere(spare(urllib.parse.unquote(m.group(3)), m.group(2), int(m.group(1))))
@@ -2523,7 +2599,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path, q = self.parts()
-        length = int(self.headers.get("Content-Length") or 0)
+        length = self.headers.get("Content-Length") or "0"
+        if not length.isdecimal():  # a minus sign would mean "keep reading for ever"
+            self.close_connection = True
+            return self.send(400, {"error": "That didn't make sense."})
+        length = int(length)
         if path == "/api/heard":  # a Discord notification from the phone that gets them, as plain text
             if not 0 < length <= 8000:
                 self.close_connection = True

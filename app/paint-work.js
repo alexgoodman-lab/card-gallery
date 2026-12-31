@@ -39,6 +39,8 @@ export const THICKNESSES = [
   { name: "Medium", mm: 0.6 },
   { name: "Bold", mm: 1 },
 ];
+/** Printed pictures look soft below this many of their own dots to the inch. */
+export const DETAIL_NEEDED = 100;
 const BORDER_RGB = [214, 64, 92];
 
 /** Kinds of line, in drawing order, and how thick each is next to the main outline. */
@@ -84,6 +86,7 @@ const blankState = () => ({
   border: 0, // sticker border in millimetres, 0 for none
   borderWidth: 0, // the width they last chose, so turning it off and on again remembers
   surface: keep("paintOn") || ENERGY_CARD.id,
+  space: null, // its own copy of that size, so taking a size off the list never changes a painting
   scale: 0,
   x: 0,
   y: 0,
@@ -97,6 +100,10 @@ const blankState = () => ({
   picks: [], // colours they kept: { x, y, hex, marker }
   width: 0, // the picture's width when these positions were saved
 });
+
+/** Everything Undo covers, which is all of it apart from the picture's own width. */
+const UNDOABLE = Object.keys(blankState()).filter((key) => key !== "width");
+const MOST_STEPS = 60;
 
 /** Reads a saved state, filling in anything newer versions added. Paintings from the first version keep their colours. */
 function readState(saved) {
@@ -320,8 +327,11 @@ export class Painting {
 
   load(state) {
     this.state = readState(state);
-    this.past = [];
+    this.past = []; // steps for Undo: { tab: where the change was made, state: everything as it was }
     this.future = [];
+    this.gesture = "";
+    this.lostSize = !this.surfaces.some((s) => s.id === this.state.surface);
+    if (this.lostSize) Object.assign(this.state, { surface: ENERGY_CARD.id, space: null, placed: false });
     this.active = 0; // the character that Add and Leave out last touched
     this.matchPicture();
     this.reshape();
@@ -359,41 +369,53 @@ export class Painting {
   /* ----- undo ----- */
 
   snapshot() {
-    return JSON.stringify([this.state.characters, this.state.marks, this.state.lines]);
+    return JSON.stringify(Object.fromEntries(UNDOABLE.map((key) => [key, this.state[key]])));
   }
 
-  /** Call just before any change to the characters, the marks, or which lines are shown. */
-  remember() {
-    this.past.push(this.snapshot());
-    if (this.past.length > 60) this.past.shift();
+  /**
+   * Call just before any change, with the tab it was made on.
+   * A drag or a slider changes things many times. Give it a "gesture" name, and it all counts as one step until endGesture().
+   */
+  remember(tab = "outline", gesture = "") {
+    if (gesture && gesture === this.gesture) return;
+    this.gesture = gesture;
+    this.past.push({ tab, state: this.snapshot() });
+    if (this.past.length > MOST_STEPS) this.past.shift();
     this.future = [];
   }
 
+  endGesture() {
+    this.gesture = "";
+  }
+
   restore(snapshot) {
-    const { state } = this;
-    [state.characters, state.marks, state.lines] = JSON.parse(snapshot);
+    this.gesture = "";
+    Object.assign(this.state, JSON.parse(snapshot));
     this.details = [];
     this.active = clamp(this.active, 0, Math.max(0, this.state.characters.length - 1));
     this.reshape();
   }
 
+  /** Both return the tab the change was made on, or "" if there's nothing left. */
   undo() {
-    if (!this.past.length) return false;
-    this.future.push(this.snapshot());
-    this.restore(this.past.pop());
-    return true;
+    return this.travel(this.past, this.future);
   }
 
   redo() {
-    if (!this.future.length) return false;
-    this.past.push(this.snapshot());
-    this.restore(this.future.pop());
-    return true;
+    return this.travel(this.future, this.past);
+  }
+
+  travel(from, to) {
+    if (!from.length) return "";
+    const { tab, state } = from.pop();
+    to.push({ tab, state: this.snapshot() });
+    this.restore(state);
+    return tab;
   }
 
   /** Takes back the last remembered step without offering it to Redo. For edges that turned out not to be there. */
   forgetStep() {
-    this.restore(this.past.pop());
+    if (this.past.length) this.restore(this.past.pop().state);
   }
 
   startOver() {
@@ -487,10 +509,9 @@ export class Painting {
     const answer = await api("edge", { id: this.id, loop, taps }).catch(() => ({ off: true }));
     this.noteHelper(answer);
     if (answer.off) {
-      if (!character.shape.length || character.byHand) {
-        character.shape = [smooth([...character.loop, character.loop[0], character.loop[1]], 3).map(round1)];
-        character.byHand = true;
-      }
+      if (character.shape.length && !character.byHand) return false; // a tap needs the helper, and what's there is still good
+      character.shape = [smooth([...character.loop, character.loop[0], character.loop[1]], 3).map(round1)];
+      character.byHand = true;
       return true;
     }
     const shape = shapeFromEdge(answer.edge, this.width, this.height);
@@ -669,11 +690,28 @@ export class Painting {
   /* ----- placing it on the binder or card ----- */
 
   get surfaces() {
-    return [ENERGY_CARD, ...this.sizes, FULL_PAGE];
+    const { surface, space } = this.state;
+    const isListed = this.sizes.some((s) => s.id === surface);
+    return [ENERGY_CARD, ...this.sizes, ...(space && !isListed ? [{ id: surface, ...space }] : []), FULL_PAGE];
   }
 
   get surface() {
     return this.surfaces.find((s) => s.id === this.state.surface) || ENERGY_CARD;
+  }
+
+  /** Whether any of the art, border included, runs off the edge. A millimetre over doesn't count. */
+  get isCutOff() {
+    const { state, surface, subject } = this;
+    const extra = (this.hasShape && state.lines !== "picture" ? state.border : 0) - 1;
+    const x = (subject.x + subject.w / 2 - this.width / 2) * state.scale * (state.flip ? -1 : 1) + state.x;
+    const y = (subject.y + subject.h / 2 - this.height / 2) * state.scale + state.y;
+    const over = (middle, length, space) => Math.abs(middle) + (length * state.scale) / 2 + extra > space / 2;
+    return over(x, subject.w, surface.w) || over(y, subject.h, surface.h);
+  }
+
+  /** How finely the picture itself prints at this size. */
+  get dotsPerInch() {
+    return 25.4 / this.state.scale;
   }
 
   /** Centres the art and makes it as large as fits, or fills the whole surface. */
@@ -691,7 +729,9 @@ export class Painting {
   /** Changes what they're painting on, and fits the art to it. */
   paintOn(id) {
     const { state } = this;
+    const { name, w, h } = this.surfaces.find((s) => s.id === id) || ENERGY_CARD;
     state.surface = id;
+    state.space = id === ENERGY_CARD.id || id === FULL_PAGE.id ? null : { name, w, h };
     keep("paintOn", id);
     state.placed = false;
     if (state.border && !state.borderWidth) state.border = this.usualBorder;

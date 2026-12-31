@@ -2,8 +2,8 @@
  * Paint this: the Print tab, and the files it makes.
  */
 import { nameOf } from "./paint-colour.js";
-import { INKS, THICKNESSES, save } from "./paint-work.js";
-import { centimetres as cm, chip, chipRow, closeSheet, heading, hint, openSheet, switchRow } from "./paint-parts.js";
+import { DETAIL_NEEDED, INKS, THICKNESSES, save } from "./paint-work.js";
+import { centimetres as cm, chip, chipRow, closeSheet, cutOff, heading, hint, openSheet, switchRow } from "./paint-parts.js";
 
 const DOTS_PER_MM = 300 / 25.4; // 300 dots per inch, the usual print quality
 
@@ -25,18 +25,60 @@ export function printPanel(desk) {
   }
 
   const choose = (key, value) => () => {
+    if (state[key] === value) return;
+    desk.step("print");
     state[key] = value;
     save();
     desk.refresh();
   };
   const toggle = (key) => (value) => {
+    desk.step("print");
     state[key] = value;
     save();
     desk.draw();
+    describe();
   };
+
+  const chosen = el("span");
+  const soft = hint("The picture will look soft at this size. The lines will still be sharp.");
+  const describe = () => {
+    chosen.textContent = settingsInWords(state);
+    soft.hidden = !(state.faded || state.picturePage) || painting.dotsPerInch >= DETAIL_NEEDED;
+  };
+  describe();
 
   return [
     sheetCount(desk),
+    cutOff(painting),
+    el(
+      "div",
+      { className: "acts makepages" },
+      el("button", { className: "btn main", textContent: "Make the pages to print", onclick: (e) => makePages(desk, e.currentTarget) }),
+    ),
+    soft,
+    hint("Print at 100%, not “Fit to page”. There's a 5 cm line on every sheet to check."),
+    el(
+      "details",
+      { className: "more", open: !!desk.moreOpen, ontoggle: (e) => (desk.moreOpen = e.currentTarget.open) },
+      el("summary", {}, el("b", {}, "More options"), chosen),
+      ...moreOptions(desk, choose, toggle),
+    ),
+  ];
+}
+
+/** "Grey lines, medium. With a picture page" */
+function settingsInWords({ ink, thickness, faded, picturePage, colourPage, picks }) {
+  const extras = [faded && "a faded picture", picturePage && "a picture page", colourPage && picks.length && "a colour page"].filter(
+    Boolean,
+  );
+  const lines = `${(INKS[ink] || INKS.grey).name} lines, ${(THICKNESSES[thickness] || THICKNESSES[1]).name.toLowerCase()}`;
+  return lines + (extras.length ? ". With " + extras.join(" and ") : "");
+}
+
+/** Set once and rarely changed. The painting remembers all of it. */
+function moreOptions(desk, choose, toggle) {
+  const { state } = desk;
+  return [
     heading("Line colour"),
     chipRow(...Object.entries(INKS).map(([id, ink]) => chip(ink.name, choose("ink", id), { pressed: state.ink === id }))),
     state.ink === "grey" ? hint("Light grey shows where your pen has been.") : null,
@@ -49,19 +91,13 @@ export function printPanel(desk) {
         ? switchRow("Colour page", "Your colours, with room to write the marker", state.colourPage, toggle("colourPage"))
         : null,
     ),
-    el(
-      "div",
-      { className: "acts", style: "margin-top:16px" },
-      el("button", { className: "btn main", textContent: "Make the pages to print", onclick: (e) => makePages(desk, e.currentTarget) }),
-    ),
-    hint("Print at 100%, not “Fit to page”. There's a 5 cm line on every sheet to check."),
     heading("For Photoshop"),
     el("p", {}, "Both open at true size and sit exactly on top of each other."),
     chipRow(
       chip("Lines, see-through", (e) => makePicture(desk, e.currentTarget, " lines", { rgb: [20, 20, 22] })),
       chip("Picture", (e) => makePicture(desk, e.currentTarget, " picture", { picture: 1, lines: false })),
     ),
-  ];
+  ].filter(Boolean);
 }
 
 /** "“My binder”, 21 × 27 cm. It takes 4 sheets, with marks to line them up." */

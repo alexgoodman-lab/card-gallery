@@ -20,6 +20,7 @@ import base64
 import binascii
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -160,7 +161,18 @@ def desk(data=None):
         }
         for key, work in data["works"].items()
     ]
-    return {"sizes": data["sizes"], "works": sorted(works, key=lambda work: -work["at"])}
+    gone = [
+        {
+            "id": key,
+            "card": dict(work["card"], name=work.get("name") or work["card"].get("name") or "Painting"),
+            "photo": work.get("photo") or "",
+            "tile": work.get("tile") or "",
+            "days": max(1, math.ceil((work.get("left", 0) + KEEP_REMOVED - time.time()) / DAY)),
+        }
+        for key, work in sorted(data["gone"].items(), key=lambda item: -item[1].get("left", 0))
+        if time.time() - work.get("left", 0) < KEEP_REMOVED
+    ]
+    return {"sizes": data["sizes"], "works": sorted(works, key=lambda work: -work["at"]), "gone": gone}
 
 
 def sitting(painting_id, card):
@@ -248,13 +260,24 @@ def change(body):
 def save_size(data, new):
     """Adds a size, or with "off", takes one away."""
     size_id = re.sub(r"[^a-z0-9]", "", str(new.get("id") or ""))[:16] or secrets.token_hex(4)
+    before = next((old for old in data["sizes"] if old["id"] == size_id), None)
     data["sizes"] = [old for old in data["sizes"] if old["id"] != size_id]
     if new.get("off"):
+        if before:
+            keep_a_copy(data, before)
         return
     if len(data["sizes"]) >= MOST_SIZES:
         raise ValueError("That's %d sizes already. Remove one first." % MOST_SIZES)
     name = words(new.get("name"), 40) or "My binder"
     data["sizes"].append({"id": size_id, "name": name, "w": size(new.get("w")), "h": size(new.get("h"))})
+
+
+def keep_a_copy(data, old):
+    """Gives every painting on this size its own copy of it, so taking the size off the list changes nothing else."""
+    for work in [*data["works"].values(), *data["gone"].values()]:
+        state = work.get("state")
+        if isinstance(state, dict) and state.get("surface") == old["id"] and not state.get("space"):
+            state["space"] = {key: old[key] for key in ("name", "w", "h")}
 
 
 def room_for_one_more(data):
@@ -283,6 +306,14 @@ def save_work(data, new):
     )
 
 
+def free_id(data, painting_id):
+    """The next id for another painting of the same card, and its number."""
+    number = 2
+    while "%s~%d" % (base(painting_id), number) in {**data["works"], **data["gone"]}:
+        number += 1
+    return "%s~%d" % (base(painting_id), number), number
+
+
 def copy_work(data, painting_id):
     """Another version of a painting, so they can try something and keep the first. It starts as a draft."""
     painting_id = str(painting_id)
@@ -290,10 +321,7 @@ def copy_work(data, painting_id):
     if not work:
         raise ValueError("That painting isn't there any more.")
     room_for_one_more(data)
-    number = 2
-    while "%s~%d" % (base(painting_id), number) in {**data["works"], **data["gone"]}:
-        number += 1
-    new_id = "%s~%d" % (base(painting_id), number)
+    new_id, number = free_id(data, painting_id)
     name = re.sub(r" \(\d+\)$", "", work.get("name") or work["card"].get("name") or "Painting")
     new = dict(work, name="%s (%d)" % (name, number), at=time.time(), done=False)
     new.pop("photo", None)
@@ -317,15 +345,20 @@ def mark_work(data, new):
 def remove_works(data, ids):
     for painting_id in map(str, ids[:MOST_PAINTINGS]):
         if painting_id in data["works"]:
+            if painting_id in data["gone"]:  # an earlier painting of this card was removed too, so keep both
+                data["gone"][free_id(data, painting_id)[0]] = data["gone"].pop(painting_id)
             data["gone"][painting_id] = dict(data["works"].pop(painting_id), left=time.time())
 
 
 def bring_back(data, ids):
     for painting_id in map(str, ids[:MOST_PAINTINGS]):
-        if painting_id in data["gone"] and painting_id not in data["works"]:
+        if painting_id in data["gone"]:
+            room_for_one_more(data)
+            # If the same card has been started again since, this one comes back beside it
+            to = free_id(data, painting_id)[0] if painting_id in data["works"] else painting_id
             work = data["gone"].pop(painting_id)
             work.pop("left", None)
-            data["works"][painting_id] = work
+            data["works"][to] = work
 
 
 STEPS = {

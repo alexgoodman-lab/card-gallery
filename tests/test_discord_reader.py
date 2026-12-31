@@ -16,7 +16,15 @@ def ok(n, c):
 shutil.rmtree("j", ignore_errors=True)
 os.mkdir("j")
 stores.start("j")
-stores.save({"stores": [{"name": n, "host": h, "where": "", "page": "/"} for n, h in (("Corner! Cards", "cornercards.example"), ("Pretend Sports & Games", "pretendsports.example"))], "profile": ""})
+stores.save(
+    {
+        "stores": [
+            {"name": n, "host": h, "where": "", "page": "/"}
+            for n, h in (("Corner! Cards", "cornercards.example"), ("Pretend Sports & Games", "pretendsports.example"))
+        ],
+        "profile": "",
+    }
+)
 W.start("j")
 k = W.setup()["key"]
 sent = []

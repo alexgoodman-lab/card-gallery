@@ -5,7 +5,9 @@ from playwright.sync_api import sync_playwright
 import stand_in_sites as M
 
 if not os.path.isdir("tests/catalogue"):
-    raise SystemExit("Skipped: this one needs copies of the card lists in tests/catalogue, which aren't in the repo because other people made them.")
+    raise SystemExit(
+        "Skipped: this one needs copies of the card lists in tests/catalogue, which aren't in the repo because other people made them."
+    )
 shutil.rmtree("d", ignore_errors=True)
 os.mkdir("d")
 json.dump(
@@ -319,7 +321,7 @@ try:
         q.wait_for_timeout(400)
         n = q.locator(".grid").first.locator(".thumb").count()
         ok("pack card is in Loved (%d)" % n, n == 3)
-        q.locator(".segs button").nth(1).click()
+        q.locator(".segs button", has_text="Artists").click()
         q.wait_for_selector(".trio")
         q.screenshot(path="l1.png")
         q.click(".segs button")

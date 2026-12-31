@@ -55,11 +55,7 @@ def understand(text):
     flat = re.sub(r"[^a-z]", "", text.lower())
     known = stores.read()["stores"]
     n = next(
-        (
-            s
-            for s in known
-            if re.sub(r"[^a-z]", "", s["name"].lower()) in flat or re.sub(r"[^a-z]", "", s["host"].split(".")[0]) in flat
-        ),
+        (s for s in known if re.sub(r"[^a-z]", "", s["name"].lower()) in flat or re.sub(r"[^a-z]", "", s["host"].split(".")[0]) in flat),
         None,
     )
     if n:

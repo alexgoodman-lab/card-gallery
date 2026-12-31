@@ -6,17 +6,19 @@ import { MARKER_SETS, closestMarkers, compare, difference, isLight, look, nameOf
 import { toOklab } from "./paint-lines.js";
 import { choosePicture } from "./paint-pictures.js";
 import { ENERGY_CARD, save } from "./paint-work.js";
-import { centimetres as cm, chip, chipRow, heading, hint, slider, switchRow } from "./paint-parts.js";
+import { centimetres as cm, chip, chipRow, cutOff, heading, hint, slider, switchRow } from "./paint-parts.js";
 
 /* ---------- Outline ---------- */
 
 const TOOL_HINTS = {
-  circle: "Draw a loop around the Pokémon. Rough is fine.",
+  circle: "Draw a rough loop around what you want to paint.",
   add: "Tap a part that's missing, or brush it in.",
   leave: "Tap a part that shouldn't be there, or brush it away.",
-  draw: "Draw a line with your finger. It gets smoothed for you.",
+  draw: "Draw a missing line. It gets smoothed for you.",
   rub: "Rub over any line you don't want.",
 };
+
+const ZOOM_HINT = mouse ? "To zoom, pinch, or hold Control and scroll." : "Pinch to zoom.";
 
 /** The tools change far more often than the rest of the tab, so they redraw on their own. */
 export function outlineTools(desk) {
@@ -34,23 +36,26 @@ export function outlineTools(desk) {
         chip("Trace the whole picture", () => desk.traceEverything()),
         chip("Use my own picture", () => choosePicture()),
       ),
-      hint(helperNote || "Pinch to zoom in on small ones."),
+      hint(helperNote || ZOOM_HINT),
     ];
   }
 
-  let say = "Looks right? Go to Size. If not, fix it with these. Pinch to zoom.";
+  let say = "Looks right? Go to Size. If not, fix it with these. " + ZOOM_HINT;
   if (desk.tool) say = TOOL_HINTS[desk.tool];
-  else if (state.characters.some((character) => character.byHand)) say = "Your loop is the outline. Use Add and Leave out to shape it.";
+  else if (state.characters.some((character) => character.byHand)) say = "Your loop is the outline. Add or remove parts to shape it.";
   const status = hint(say);
   status.setAttribute("role", "status");
-  const tools = chipRow(tool("add", "Add"), tool("leave", "Leave out"), tool("draw", "Draw"), tool("rub", "Rub out"));
+  const tools = chipRow(
+    tool("add", "Add a part"),
+    tool("leave", "Remove a part"),
+    tool("draw", "Draw a line"),
+    tool("rub", "Erase a line"),
+  );
   tools.classList.add("tools");
   return [
     tools,
     status,
     chipRow(
-      chip("Undo", () => desk.undo(), { disabled: !painting.past.length }),
-      chip("Redo", () => desk.redo(), { disabled: !painting.future.length }),
       chip("Start over", () => desk.startOver()),
       tool("circle", state.characters.length ? "Add another character" : "Circle a character"),
     ),
@@ -73,14 +78,16 @@ export function outlinePanel(desk) {
   if (state.lines !== "outline") {
     const ends = el("span", { className: "dim" }, "Fewer lines to more");
     const change = (value) => {
+      desk.step("outline", "detail");
       state.detail = value;
       desk.detailsSoon();
     };
-    parts.push(slider("Detail", ends, { min: 0, max: 100, value: state.detail }, change, () => save()));
+    parts.push(slider("Detail", ends, { min: 0, max: 100, value: state.detail }, change, () => desk.settle()));
   }
 
   if (painting.hasShape) {
     const turnBorder = (on) => {
+      desk.step("outline");
       painting.setBorder(on ? state.borderWidth || painting.usualBorder : 0);
       painting.trace();
       save();
@@ -91,13 +98,14 @@ export function outlinePanel(desk) {
   if (painting.hasShape && state.border) {
     const width = el("b", {}, state.border + " mm");
     const change = (value) => {
+      desk.step("outline", "border");
       state.borderWidth = value;
       painting.setBorder(value);
       width.textContent = value + " mm";
       desk.traceSoon();
     };
     const most = Math.max(10, painting.usualBorder * 3);
-    parts.push(slider("Border width", width, { min: 0.5, max: most, step: 0.5, value: state.border }, change, () => save()));
+    parts.push(slider("Border width", width, { min: 0.5, max: most, step: 0.5, value: state.border }, change, () => desk.settle()));
   }
 
   const view = (which, label) =>
@@ -120,32 +128,38 @@ export function sizePanel(desk) {
   const { painting, state } = desk;
   const { surface } = painting;
   const pickSurface = (id) => () => {
+    if (id === surface.id) return;
+    desk.step("size");
     painting.paintOn(id);
     save();
     desk.refresh();
   };
   const fit = (fill) => () => {
+    desk.step("size");
     painting.fit(fill);
     state.placed = fill;
     desk.placementChanged();
     save();
   };
   const flip = () => {
+    desk.step("size");
     state.flip = !state.flip;
     state.x = -state.x;
     save();
     desk.refresh();
   };
   const resize = (value) => {
+    desk.step("size", "slider");
     state.scale = Math.exp(value / 100) * (surface.w / painting.width);
     state.placed = true;
     desk.placementChanged();
   };
 
   // The slider works in steps of the same proportion, so small sizes are as easy to set as big ones.
-  const sizeSlider = slider("Size", null, { min: Math.log(0.08) * 100, max: Math.log(12) * 100, value: 0 }, resize, () => save());
+  const sizeSlider = slider("Size", null, { min: Math.log(0.08) * 100, max: Math.log(12) * 100, value: 0 }, resize, () => desk.settle());
   desk.sizeInput = sizeSlider.querySelector("input");
   desk.sizeLine = hint("");
+  desk.edgeLine = cutOff(painting);
   const panel = [
     heading("What are you painting?"),
     chipRow(
@@ -155,7 +169,8 @@ export function sizePanel(desk) {
     painting.sizes.length ? null : hint("Add your binder once and it stays here. Measure the flat part of the cover."),
     sizeSlider,
     desk.sizeLine,
-    chipRow(chip("Fit it in", fit(false)), chip("Fill it", fit(true)), chip("Flip", flip, { pressed: state.flip })),
+    desk.edgeLine,
+    chipRow(chip("Show it all", fit(false)), chip("Fill the space", fit(true)), chip("Flip", flip, { pressed: state.flip })),
     hint("Drag to move it. It can run off the edge."),
   ];
   desk.showPlacement();
@@ -185,16 +200,18 @@ export function coloursPanel(desk) {
   /** Puts a colour on their list with a marker, or changes the marker if it's already there. Tapping the same one clears it. */
   const keepColour = (marker = "") => {
     const kept = state.picks.find(samePlace(colour));
+    if (!kept && state.picks.length >= MOST_COLOURS) return toast(`That's ${MOST_COLOURS} colours, which fills the page`);
+    desk.step("colours");
     if (kept) kept.marker = kept.marker === marker ? "" : marker;
-    else if (state.picks.length >= MOST_COLOURS) return toast(`That's ${MOST_COLOURS} colours, which fills the page`);
     else state.picks.push((desk.colour = { ...colour, marker }));
     change();
   };
   const findMain = () => {
-    for (const found of mainColours(painting)) {
-      const isNew = !state.picks.some((pick) => difference(look(pick.hex), look(found.hex)) < 4);
-      if (isNew && state.picks.length < MOST_COLOURS) state.picks.push({ ...found, marker: "" });
-    }
+    const fresh = mainColours(painting)
+      .filter((found) => !state.picks.some((pick) => difference(look(pick.hex), look(found.hex)) < 4))
+      .slice(0, MOST_COLOURS - state.picks.length);
+    if (fresh.length) desk.step("colours");
+    state.picks.push(...fresh.map((found) => ({ ...found, marker: "" })));
     desk.colour = null;
     change();
   };
@@ -262,12 +279,15 @@ function chosenColour(desk, keepColour, pots, change) {
     placeholder: "Or type any marker, like ENMY Y3",
     "aria-label": "Marker for this colour",
   });
+  note.onchange = () => desk.settle();
   note.oninput = () => {
+    desk.step("colours", "note");
     kept.marker = note.value.trim();
     pots[state.picks.indexOf(kept)].querySelector("span").textContent = kept.marker || nameOf(kept.hex);
     save();
   };
   const takeOff = () => {
+    desk.step("colours");
     state.picks = state.picks.filter((pick) => pick !== kept);
     desk.colour = null;
     change();

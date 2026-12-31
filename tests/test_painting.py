@@ -127,6 +127,8 @@ class Screen:
 
     def tab(self, name):
         self.press(name, ".desksegs")
+        if name == "Print":  # its settings are folded away, so open them for whatever comes next
+            self.page.evaluate("document.querySelector('.deskpanel .more')?.setAttribute('open', '')")
 
     def is_saved(self):
         self.page.wait_for_function("document.querySelector('.savedraft').textContent.startsWith('Saved')", timeout=9000)
@@ -146,11 +148,11 @@ def phone_outline(s):
     q = s.page
     q.goto(APP + "/#card/" + CARD)
     q.wait_for_selector(".paintrow .chip")
-    q.locator(".paintrow .chip").click()
+    q.locator(".paintrow .chip", has_text="Paint this").click()
     q.wait_for_selector(".easel")
     q.wait_for_timeout(700)
     s.shot("p1.png")
-    ok("Draw a loop" in q.locator(".lead").inner_text(), "opens ready to circle")
+    ok("rough loop" in q.locator(".lead").inner_text(), "opens ready to circle")
     ok(q.locator(".savedraft").inner_text() == "Save draft", "Save draft is at the top")
     s.tab("Size"), s.tab("Print"), s.tab("Colours"), s.tab("Outline")
     q.wait_for_timeout(1000)
@@ -171,24 +173,24 @@ def phone_outline(s):
     s.draw((0.5, 0.6), (0.7, 0.7), (0.8, 0.7))
     brushed = s.work(SHAPE)
     ok(brushed > more + 500, "Add by brush", (more, brushed))
-    s.press("Leave out")
+    s.press("Remove a part")
     s.tap(0.5, 0.35)
     fewer = s.work(SHAPE)
     ok(fewer < brushed - 500, "Leave out by tap", (brushed, fewer))
     s.draw((0.3, 0.3), (0.4, 0.45))
     least = s.work(SHAPE)
     ok(least < fewer - 200, "Leave out by brush", (fewer, least))
-    s.press("Draw")
+    s.press("Draw a line")
     s.draw((0.1, 0.9), (0.3, 0.8), (0.6, 0.9))
     ok(s.work(KINDS).get("pen") == 1, "Draw adds a line")
     before = s.work("w.lines.length")
-    s.press("Rub out")
+    s.press("Erase a line")
     s.draw((0.3, 0.75), (0.3, 0.9))
     ok(s.work("w.lines.length") == before + 1, "Rub out splits a line in two", s.work(KINDS))
     s.shot("p3.png")
     final = s.work("w.snapshot()")
     for _ in range(7):
-        s.press("Undo")
+        s.page.locator(".deskhistory button").first.click()
     ok(s.work("w.state.characters.length") == 0 and q.locator(".lead").count() == 1, "Undo goes all the way back")
     s.shot("p3b.png")
     q.locator(".easel").focus()
@@ -258,7 +260,7 @@ def phone_lines(s):
     q.wait_for_timeout(700)
     s.shot("p6.png")
     ok(s.work("w.subject.w === w.width"), "whole picture uses the whole card")
-    s.press("Undo")
+    s.page.locator(".deskhistory button").first.click()
     ok(s.work("w.state.lines") == "details", "Undo covers which lines are shown")
     s.press("Outline only")
     s.press("Add another character")
@@ -266,7 +268,7 @@ def phone_lines(s):
     s.circle(0.5, 0.86, 0.12)
     s.shot("p6b.png")
     ok(s.work("w.state.characters.length") == 2, "a second character", (s.toast(), s.page.locator(".easel").bounding_box()))
-    s.press("Leave out")
+    s.press("Remove a part")
     s.tap(0.5, 0.86)
     ok(
         s.work("w.state.characters[1].taps.length") == 1 and s.work("JSON.stringify(w.state.characters[0])") == first,
@@ -314,10 +316,10 @@ def phone_size_and_colours(s):
     s.press("Flip")
     ok(s.work("w.state.flip"), "flip")
     s.press("Flip")
-    s.press("Fill it")
+    s.press("Fill the space")
     k = s.work("[w.subject.w * w.state.scale / w.surface.w, w.subject.h * w.state.scale / w.surface.h]")
     ok(min(k) > 0.999, "Fill it covers the space", k)
-    s.press("Fit it in")
+    s.press("Show it all")
     k = s.work("[w.subject.w * w.state.scale / w.surface.w, w.subject.h * w.state.scale / w.surface.h]")
     ok(max(k) < 1 and "The art is" in q.locator(".deskpanel").inner_text(), "Fit it in stays inside", k)
 
@@ -645,6 +647,7 @@ def macbook(s):
     q.evaluate(give, [art, "dragover", "image/jpeg"])
     ok("dropping" in (q.locator("html").get_attribute("class") or ""), "dragging a picture over shows where it goes")
     q.evaluate(give, [art, "drop", "image/jpeg"])
+    q.locator(".sheet .btn", has_text="Use as it is").click()
     q.wait_for_selector(".easel")
     q.wait_for_timeout(600)
     mine = q.url.split("paint/")[1]
@@ -658,6 +661,7 @@ def macbook(s):
     ok(s.work("w.state.characters.length") == 1, "an own picture can be copied too")
     s.open("loved", ".works")
     q.evaluate(give, [art, "paste", "image/jpeg"])
+    q.locator(".sheet .btn", has_text="Use as it is").click()
     q.wait_for_selector(".easel")
     ok("paint/my_" in q.url, "pasting works")
     s.open("loved", ".works")
@@ -666,6 +670,7 @@ def macbook(s):
     ok("couldn't be opened" in s.toast() and "loved" in q.url, "a broken picture is explained", s.toast())
     for w, h in ((60, 40), (6000, 400), (300, 5000)):
         q.evaluate(give, [base64.b64encode(picture(w, h)).decode(), "paste", "image/jpeg"])
+        q.locator(".sheet .btn", has_text="Use as it is").click()
         q.wait_for_selector(".easel")
         q.wait_for_timeout(500)
         s.circle(0.5, 0.5, 0.35)

@@ -13,7 +13,9 @@ It isn't a product, or a showcase of my programming. It's a small, useful thing 
 - **Discover:** a random card every time you open it, full screen, one swipe to the next
 - **Packs:** pretend booster packs, for the fun part without the price
 - **Find:** search by card, artist or set, in English, Japanese and Chinese
-- **Loved:** every card you've hearted
+- **Loved:** every card you've hearted, with sorting and search
+- **Wanted:** cards you're still looking for
+- **Binder pages:** plan how cards look together, in any layout, before moving the real ones
 - **News:** upcoming sets, and what's in stock at the shops you add
 - **Surprise cards:** pick a card, add a note, and it's the first card up next time the gallery is opened
 
@@ -21,7 +23,7 @@ It isn't a product, or a showcase of my programming. It's a small, useful thing 
 
 ![Turning a picture into lines to trace](docs/images/paint-this.png)
 
-For painting your own binder covers and cards. Draw a rough loop around a character, and the app:
+For painting your own binder covers and cards. Start from any card, or straighten a photo of your own. Draw a rough loop around a character, and the app:
 
 1. finds its edge, using a small AI model that runs on your own server
 2. turns it into clean lines to trace
@@ -37,11 +39,13 @@ Plain Python and plain JavaScript, with no framework and nothing to compile. It 
 | `app/server.py` | The web server, English cards, packs and collections |
 | `app/world.py` | Japanese and Chinese cards |
 | `app/stores.py`, `track.py`, `watch.py`, `alerts.py` | Shops, things you're tracking, restocks and phone alerts |
+| `app/plans.py`, `binder-pages.js` | The Wanted list and binder pages |
+| `app/whats-new.js` | What's new, shown once after an update |
 | `app/admin.py` | The admin page |
 | `app/helper.py`, `helper_edge.py` | The edge finder |
 | `app/paint*.py`, `paint*.js` | Paint this |
 | `app/app.js`, `style.css`, `index.html` | Everything else on screen |
-| `tests/` | About 400 checks that run against pretend websites. The AI wrote those too |
+| `tests/` | About 800 checks that run against pretend websites. The AI wrote those too |
 
 ## Run it
 

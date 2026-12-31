@@ -14,3 +14,7 @@ __pycache__/
 /*.png
 /pt/
 *.srv
+/un/
+/un-gift.json
+/wp/
+/fp/

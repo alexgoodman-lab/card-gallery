@@ -21,6 +21,8 @@ const LINE = [22, 24, 30];
 const MOST_ZOOM = 8;
 const BRUSH_PX = 12; // half the brush's width on screen, about a fingertip
 const TAP_PX = 9; // moving less than this still counts as a tap
+const SLOW_MS = 8000; // how long the edge finder gets before Cancel is offered
+const PAUSE_MS = 900; // scrolling or pressing keys counts as one step for Undo until it stops for this long
 
 const round1 = (v) => Math.round(v * 10) / 10;
 const isTyping = (target) => /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "range";
@@ -61,6 +63,9 @@ class Desk {
     this.loupe = el("div", { className: "loupe", "aria-hidden": "true" });
     this.notice = el("p", { className: "easelsay", role: "status", hidden: true });
     this.stage = el("div", { className: "easel", tabIndex: 0, role: "img" }, this.canvas, this.loupe, this.notice);
+    const travel = (symbol, label, onclick) => el("button", { "aria-label": label, title: label, onclick }, icon(symbol));
+    this.undoButton = travel("undo", "Undo", () => this.undo());
+    this.redoButton = travel("redo", "Redo", () => this.redo());
     this.panel = el("div", { className: "deskpanel" });
     this.tabs = el(
       "div",
@@ -82,7 +87,7 @@ class Desk {
         el("div", { className: "deskside" }, el("h1", { className: "deskname" }, this.painting.card.name), this.tabs, this.panel),
       ),
     );
-    main.querySelector(".head").append(this.saveButton);
+    main.querySelector(".head").append(el("div", { className: "deskhistory" }, this.undoButton, this.redoButton), this.saveButton);
     this.showSaved(this.painting.isNew ? "" : "saved");
     const stopListening = onSaving((what, painting) => {
       if (!this.isOpen) stopListening();
@@ -96,6 +101,8 @@ class Desk {
     resized.observe(this.stage);
     this.refreshDetails();
     this.warmUp();
+    if (this.painting.lostSize && !this.painting.isNew) toast("The size this was on is gone, so it's on an energy card now");
+    this.painting.lostSize = false;
     setTimeout(stayAwake, 0);
   }
 
@@ -125,6 +132,7 @@ class Desk {
     this.stage.setAttribute("aria-label", `${this.painting.card.name}, ${name.toLowerCase()}`);
     this.loupe.classList.remove("on");
     this.panel.replaceChildren(...panel(this).filter(Boolean));
+    this.showSteps();
     this.draw();
   }
 
@@ -134,9 +142,40 @@ class Desk {
     this.toolbox.replaceChildren(...outlineTools(this));
   }
 
-  say(text) {
-    this.notice.textContent = text;
+  /** A message over the picture, with a button if there's something to press. */
+  say(text, label, action) {
+    this.notice.replaceChildren(text);
+    if (label) {
+      const button = el("button", { textContent: label, onclick: action });
+      button.onpointerdown = (event) => event.stopPropagation(); // or the picture would take the press
+      this.notice.append(button);
+    }
     this.notice.hidden = !text;
+  }
+
+  /* ---------- steps for Undo ---------- */
+
+  /** Call just before changing anything. See Painting.remember(). */
+  step(tab, gesture) {
+    this.painting.remember(tab, gesture);
+    this.showSteps();
+  }
+
+  /** The end of a drag or a slider: the next one is a new step. */
+  settle() {
+    clearTimeout(this.pauseTimer);
+    this.painting.endGesture();
+    save(this.painting);
+  }
+
+  settleSoon() {
+    clearTimeout(this.pauseTimer);
+    this.pauseTimer = setTimeout(() => this.settle(), PAUSE_MS);
+  }
+
+  showSteps() {
+    this.undoButton.disabled = !this.painting.past.length;
+    this.redoButton.disabled = !this.painting.future.length;
   }
 
   /* ---------- drafts ---------- */
@@ -436,7 +475,7 @@ class Desk {
   }
 
   showLines(which) {
-    if (this.state.lines === which) return;
+    if (this.waiting || this.state.lines === which) return;
     this.painting.remember();
     this.painting.showLines(which);
     this.changed();
@@ -448,16 +487,19 @@ class Desk {
   }
 
   undo() {
-    if (this.waiting || this.tab !== "outline" || !this.painting.undo()) return;
-    this.afterUndo();
+    if (!this.waiting) this.afterUndo(this.painting.undo(), "Undid");
   }
 
   redo() {
-    if (this.waiting || this.tab !== "outline" || !this.painting.redo()) return;
-    this.afterUndo();
+    if (!this.waiting) this.afterUndo(this.painting.redo(), "Put back");
   }
 
-  afterUndo() {
+  /** "tab" is where the change was made. If that's not the one that's open, it says so, because it may not show here. */
+  afterUndo(tab, did) {
+    if (!tab) return;
+    clearTimeout(this.pauseTimer);
+    buzz(5);
+    if (tab !== this.tab) toast(`${did} a change in ${TABS.find(({ id }) => id === tab).name}`);
     if (!this.painting.hasLines) this.tool = "circle";
     else if (this.tool === "circle") this.tool = null; // or their next touch would start another character
     this.changed();
@@ -479,13 +521,25 @@ class Desk {
   async findEdge(character) {
     const { painting } = this;
     this.waiting = true;
+    this.panel.inert = true; // so nothing else changes until this is settled
     this.stage.classList.add("wait");
     this.say(painting.helper === "ready" ? "Finding the edge…" : "Looking at the picture…");
     let found;
+    let cancelled = false;
+    let slowTimer;
+    const cancel = new Promise((resolve) => {
+      const stop = () => {
+        cancelled = true;
+        resolve(false);
+      };
+      slowTimer = setTimeout(() => this.say("Still looking…", "Cancel", stop), SLOW_MS);
+    });
     try {
-      found = await painting.findEdge(character);
+      found = await Promise.race([painting.findEdge(character), cancel]);
     } finally {
+      clearTimeout(slowTimer);
       this.waiting = false;
+      this.panel.inert = false;
       this.ping = null;
       this.stage.classList.remove("wait");
     }
@@ -495,7 +549,9 @@ class Desk {
 
     this.say("");
     if (!found) {
-      toast("No clear edge there. Try a closer loop.");
+      if (cancelled) toast("Stopped looking");
+      else if (painting.helper === "ready") toast("No clear edge there. Try a closer loop.");
+      else toast("The edge finder isn't answering. Brush over that part instead.");
       return this.refresh();
     }
     buzz([8, 30, 8]);
@@ -577,6 +633,7 @@ class Desk {
     if (!this.sizeLine) return;
     const { painting } = this;
     this.sizeLine.textContent = placementText(painting);
+    this.edgeLine.check();
     this.sizeInput.value = Math.log(this.state.scale / (painting.surface.w / painting.width)) * 100;
   }
 
@@ -623,7 +680,7 @@ class Desk {
   }
 
   fingerDown(event) {
-    if (event.button) return;
+    if (event.button || (this.waiting && this.tab === "size")) return;
     this.stage.classList.add("touched"); // no focus ring for fingers and mice
     this.stage.focus({ preventScroll: true });
     try {
@@ -667,7 +724,7 @@ class Desk {
     if (this.pinch) {
       if (this.fingers.size >= 2) return;
       this.pinch = null;
-      if (this.tab === "size") save();
+      if (this.tab === "size") this.settle();
       return;
     }
     const { stroke, drag } = this;
@@ -681,7 +738,7 @@ class Desk {
       this.colour = drag.colour;
       buzz(8);
       this.refresh();
-    } else if (drag && drag.moved && this.tab === "size") save();
+    } else if (drag && drag.moved && this.tab === "size") this.settle();
   }
 
   measurePinch() {
@@ -696,6 +753,7 @@ class Desk {
     const ratio = now.distance / before.distance;
     if (this.tab === "size") {
       const { scale } = this.frame();
+      this.step("size", "pinch");
       this.painting.zoomBy(ratio);
       this.nudge((now.x - before.x) / scale, (now.y - before.y) / scale);
     } else if (this.tab !== "print") {
@@ -729,6 +787,7 @@ class Desk {
     }
     if (!drag.moved && Math.hypot(event.clientX - drag.from.x, event.clientY - drag.from.y) < 4) return;
     drag.moved = true;
+    if (this.tab === "size") this.step("size", "drag");
     const dx = event.clientX - drag.last.x;
     const dy = event.clientY - drag.last.y;
     drag.last = { x: event.clientX, y: event.clientY };
@@ -740,12 +799,13 @@ class Desk {
 
   /** Trackpads send a pinch as a wheel turn with Control held. */
   wheel(event) {
-    if (this.tab === "print") return;
+    if (this.tab === "print" || (this.waiting && this.tab === "size")) return;
     const isPinch = event.ctrlKey;
     if (this.tab === "size") {
       event.preventDefault();
+      this.step("size", "wheel");
       this.grow(Math.exp(-event.deltaY * (isPinch ? 0.01 : 0.0016)));
-      save();
+      this.settleSoon();
     } else if (isPinch) {
       event.preventDefault();
       const bounds = this.stage.getBoundingClientRect();
@@ -780,19 +840,21 @@ class Desk {
 
     this.stage.onkeydown = (event) => {
       this.stage.classList.remove("touched");
-      if (event.metaKey || event.ctrlKey) return;
+      if (event.metaKey || event.ctrlKey || (this.waiting && this.tab === "size")) return;
       const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       const arrow = arrows[event.key];
       const isPlus = event.key === "+" || event.key === "=";
       if (arrow && this.tab === "size") {
         const step = event.shiftKey ? 5 : 1;
+        this.step("size", "keys");
         this.nudge(arrow[0] * step, arrow[1] * step);
-        save();
+        this.settleSoon();
       } else if (isPlus || event.key === "-") {
         const ratio = isPlus ? 1.1 : 1 / 1.1;
         if (this.tab === "size") {
+          this.step("size", "keys");
           this.grow(ratio);
-          save();
+          this.settleSoon();
         } else if (this.tab !== "print") this.zoomAt(ratio ** 2, this.stage.clientWidth / 2, this.stage.clientHeight / 2);
       } else return;
       event.preventDefault();

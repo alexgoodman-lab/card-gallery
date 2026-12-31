@@ -10,8 +10,9 @@
   --tone: #f1f3f5;
   --card: #fff;
   --ink: #1a2127;
-  --dim: #4c5862;
+  --dim: #404a53;
   --love: #cf2340;
+  --alarm: #cf2340;
   --onlove: #fff;
   --wash: 26%;
   --hint: 5%;
@@ -29,8 +30,9 @@
     --tone: #12161a;
     --card: #323b44;
     --ink: #f2f5f7;
-    --dim: #b0bbc4;
+    --dim: #c0cad1;
     --love: #ff7389;
+    --alarm: #ff9dad;
     --onlove: #12161a;
     --wash: 22%;
     --hint: 10%;
@@ -492,6 +494,15 @@ img.wait {
 .piece.gift {
   --below: 158px;
 }
+/* a tablet held upright has room to spare, so Paint this shows without scrolling */
+@media (min-width: 600px) and (orientation: portrait) {
+  :root {
+    --below: 150px;
+  }
+  .piece.gift {
+    --below: 214px;
+  }
+}
 .top {
   display: flex;
   align-items: center;
@@ -699,7 +710,7 @@ img.wait {
   text-underline-offset: 4px;
 }
 .danger-row b {
-  color: var(--love);
+  color: var(--alarm);
 }
 .item:disabled {
   opacity: 0.55;
@@ -730,6 +741,13 @@ img.wait {
   margin-top: 14px;
   display: flex;
   align-items: center;
+}
+.orders {
+  margin: 12px 0 4px;
+  gap: 8px;
+}
+.tucked {
+  margin-top: 16px;
 }
 .field > svg {
   position: absolute;
@@ -793,7 +811,30 @@ input::-webkit-search-cancel-button {
   font-weight: 600;
   color: var(--dim);
 }
-.segs [aria-selected="true"] {
+/* five tabs or more: each is as wide as its words, and the chosen one carries the pill itself */
+.segs.tight::before {
+  content: none;
+}
+.segs.tight button {
+  flex: 1 0 auto;
+  border-radius: 20px;
+}
+.segs.tight [aria-selected="true"] {
+  background: var(--pill, var(--card));
+  box-shadow: 0 1px 4px #0002;
+}
+@media (max-width: 480px) {
+  .segs.tight {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .segs.tight button {
+    font-size: 14px;
+    padding: 0 5px;
+  }
+}
+.segs [aria-selected="true"],
+.segs [aria-pressed="true"] {
   color: var(--ink);
 }
 .split {
@@ -2690,11 +2731,11 @@ strong s {
 }
 
 /* ---- Paint this ---- */
-/* the four tools always share one row */
+/* the four tools sit in two pairs: the first changes the shape, the second only the lines */
 .chips.tools {
   display: grid;
-  grid-template-columns: repeat(4, auto);
-  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 .tools .chip {
   display: flex;
@@ -2713,10 +2754,352 @@ strong s {
   height: 20px;
   margin-right: 8px;
 }
+.removed .grid {
+  margin-top: 6px;
+}
+.removed .work {
+  opacity: 0.75;
+}
+.removed .workname small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+}
+/* a photo being straightened: the dark part is what gets cut away */
+.flatstage {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 52dvh * var(--shape));
+  margin: 6px 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.flatphoto,
+.flatlines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.flatphoto {
+  border-radius: 6px;
+}
+.flatlines path {
+  fill: #0009;
+  fill-rule: evenodd;
+  stroke: #fff;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.corner {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+.corner::after {
+  content: "";
+  position: absolute;
+  inset: 13px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #1a2127;
+  box-shadow: 0 1px 4px #0008;
+}
+.flatloupe {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 4px 14px #0008;
+  pointer-events: none;
+}
+.flatloupe.right {
+  left: auto;
+  right: 8px;
+}
+
+/* ---- Binder pages ---- */
+.miniplan,
+.plan {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+}
+.planbox {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1/1.2;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+.miniplan {
+  gap: 3px;
+  width: min(100%, 120% * var(--shape));
+}
+.plan {
+  gap: 7px;
+  padding: 10px;
+  border-radius: 20px;
+  background: var(--paper);
+  width: max(var(--across) * 38px, min(100%, 460px, (100dvh - 434px) * var(--shape)));
+  max-width: 100%;
+  margin: 14px auto 0;
+}
+.thumb.gap {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow: none;
+}
+.pocket[aria-pressed="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+.pocket:not(.gap),
+.tray .thumb {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pocket.over {
+  outline: 3px dashed var(--ink);
+  outline-offset: 1px;
+}
+.lifted {
+  opacity: 0.35;
+}
+.ghost {
+  position: fixed;
+  z-index: 20;
+  left: -42px;
+  top: -70px;
+  width: 84px;
+  pointer-events: none;
+  rotate: -3deg;
+  box-shadow: 0 14px 30px -6px var(--shade);
+}
+.planbar {
+  min-height: 96px;
+  margin-top: 12px;
+  text-align: center;
+}
+.planbar .sum {
+  margin: 0 auto;
+}
+.planbar .chips {
+  margin-top: 8px;
+  justify-content: center;
+}
+.layouts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.layout {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 8px;
+  padding: 12px 4px 8px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+.layout[aria-pressed="true"] {
+  outline: 3px solid var(--ink);
+}
+.pockets {
+  display: grid;
+  grid-template-columns: repeat(var(--across), 9px);
+  gap: 2px;
+}
+.pockets i {
+  aspect-ratio: 63/88;
+  border-radius: 1px;
+  background: var(--dim);
+}
+.sheet h2 {
+  margin: 10px 0 0;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stepper span {
+  flex: 1;
+}
+.stepper b {
+  min-width: 28px;
+  text-align: center;
+  font-size: 19px;
+}
+.stepper .round {
+  font-size: 22px;
+}
+input::placeholder {
+  color: var(--dim);
+  opacity: 1;
+}
+.news h1 {
+  outline: 0;
+}
+.news {
+  max-height: calc(100dvh - 28px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.newslist {
+  overflow-y: auto;
+  border-radius: 18px;
+}
+@media (max-width: 380px) {
+  .orders .chip,
+  .planbar .chip,
+  .deskpanel .chip {
+    padding: 8px 13px;
+  }
+}
+.trayside .segs {
+  max-width: none;
+  margin-top: 8px;
+}
+.trayside .field {
+  margin-top: 10px;
+}
+.tray {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 10px -16px 0;
+  padding: 4px 16px 10px;
+}
+.tray .thumb {
+  flex: none;
+  width: 74px;
+  touch-action: pan-x; /* sideways scrolls the row, and up picks a card up */
+}
+.used::before {
+  content: "✓";
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--tone);
+  font-size: 13px;
+  font-weight: 700;
+}
+.thumb.used {
+  position: relative;
+}
+@media (max-width: 899px) {
+  /* everything on one screen, so a card can be dragged from the row straight up to the page */
+  .planner {
+    margin-top: -6px;
+  }
+  /* its name is in the top bar instead */
+  .plantitle {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .page:has(.planner) > .head b {
+    opacity: 1;
+    transform: none;
+  }
+  .planbar {
+    min-height: 84px;
+    margin-top: 10px;
+  }
+  .sources {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .sources > .segs:has(+ [hidden]) {
+    grid-column: 1/-1;
+  }
+  .trayside .field {
+    margin-top: 8px;
+  }
+}
+@media (min-width: 900px) {
+  .planner {
+    display: grid;
+    grid-template-columns: minmax(340px, 5fr) 6fr;
+    gap: 32px;
+    align-items: start;
+  }
+  .plan {
+    width: min(100%, (100dvh - 270px) * var(--shape));
+  }
+  .tray {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    align-content: start;
+    max-height: calc(100dvh - 300px);
+    overflow: hidden auto;
+    margin: 10px 0 0;
+    padding: 4px;
+  }
+  .tray .thumb {
+    width: auto;
+    touch-action: pan-y;
+  }
+}
+/* Undo and Redo sit in the top bar beside Save draft, so they never cover the picture */
+.deskart {
+  position: relative;
+}
+.deskhistory {
+  flex: none;
+  display: flex;
+  margin-left: auto;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.deskhistory button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+}
+.deskhistory button:active {
+  transform: scale(0.92);
+}
+.deskhistory button:disabled {
+  opacity: 0.35;
+}
+.deskhistory svg {
+  width: 22px;
+  height: 22px;
+}
+.easelsay button {
+  margin-left: 12px;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  pointer-events: auto;
+}
+.deskpanel[inert] {
+  opacity: 0.5;
+}
 /* the Save draft button, at the end of the top bar */
 .savedraft {
   flex: none;
-  margin-left: auto;
   min-height: 44px;
   padding: 0 16px;
   border-radius: 22px;
@@ -2730,6 +3113,9 @@ strong s {
 }
 .paintrow {
   margin-top: 14px;
+}
+.want[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 .paintrow .chip svg {
   width: 20px;
@@ -2775,6 +3161,31 @@ strong s {
 .deskpanel .look {
   padding-top: 14px;
   border-top: 1px solid var(--line);
+}
+.deskpanel .cutoff {
+  color: var(--ink);
+  font-weight: 600;
+}
+.deskpanel .cutoff:empty {
+  display: none;
+}
+.makepages {
+  margin-top: 12px;
+}
+.more {
+  max-width: none;
+  margin-top: 14px;
+}
+.more summary {
+  padding: 10px 0;
+}
+.more summary span {
+  display: block;
+  color: var(--dim);
+  font-size: 15px;
+}
+.more h2:first-of-type {
+  margin-top: 8px;
 }
 .easel {
   position: relative;
@@ -3008,9 +3419,13 @@ a.btn {
   }
 }
 @media (max-width: 899px) {
+  .page:has(.desktop) > .head {
+    gap: 8px;
+  }
   .page:has(.desktop) > .head b {
     opacity: 1;
     transform: none;
+    min-width: 0;
   }
   .deskname {
     position: absolute;
@@ -3026,6 +3441,7 @@ a.btn {
 }
 .page:has(.desktop) > .head::before {
   opacity: 1;
+  background: var(--wall); /* solid, or the tabs show through as they scroll under it */
 }
 @media (min-width: 900px) {
   .page:has(.desktop) > .head b {
@@ -3052,7 +3468,7 @@ a.btn {
 }
 .sheet .item.red b,
 .sheet .item.red svg {
-  color: var(--love);
+  color: var(--alarm);
 }
 .sheet .markernote {
   margin: 0;

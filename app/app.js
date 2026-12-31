@@ -17,6 +17,7 @@ const $ = (id) => document.getElementById(id),
   full = $("full"),
   TYPES = ["Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting", "Darkness", "Metal", "Dragon", "Colorless"];
 let loved = [],
+  wanted = [],
   turn = 0,
   timer,
   admin = false;
@@ -73,6 +74,7 @@ const keep = (k, v) => {
     return null;
   }
 };
+if (!keep("tint") && !keep("updateSeen")) keep("updateSeen", "new"); // nothing here is old to someone brand new
 {
   const t = keep("tint");
   if (TYPES.includes(t)) document.documentElement.dataset.type = t;
@@ -126,11 +128,18 @@ const SVG = {
   all: '<rect x="4" y="3" width="7" height="8" rx="1.500"/><rect x="13" y="3" width="7" height="8" rx="1.500"/><rect x="4" y="13" width="7" height="8" rx="1.500"/><rect x="13" y="13" width="7" height="8" rx="1.500"/>',
 };
 SVG.back = '<path d="M14.500 5 7.500 12l7 7"/>';
+SVG.want = '<path d="M7.500 4h9A1.500 1.500 0 0 1 18 5.500V20l-6-4.500L6 20V5.500A1.500 1.500 0 0 1 7.500 4Z"/>';
 SVG.go = '<path d="m9.500 6 6 6-6 6"/>';
+SVG.new = '<path d="M12 3.500 13.900 9l5.600 2-5.600 2L12 18.500 10.100 13l-5.600-2 5.600-2ZM19 16.500v4M17 18.500h4"/>';
+SVG.frame =
+  '<path d="M6.500 6 17 3.500l2.500 15L4 17Z"/><circle cx="6.500" cy="6" r="1.400"/><circle cx="17" cy="3.500" r="1.400"/><circle cx="19.500" cy="18.500" r="1.400"/><circle cx="4" cy="17" r="1.400"/>';
+SVG.plan = '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9.300 3v18M14.700 3v18M4 9h16M4 15h16"/>';
 SVG.search = '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/>';
 SVG.x = '<path d="m7 7 10 10M17 7 7 17"/>';
 SVG.gear = '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/>';
 SVG.down = '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>';
+SVG.undo = '<path d="M8.500 5 4 9.500 8.500 14M4 9.500h10a5 5 0 0 1 0 10h-3.500"/>';
+SVG.redo = '<path d="M15.500 5 20 9.500 15.500 14M20 9.500H10a5 5 0 0 0 0 10h3.500"/>';
 SVG.bulb = '<path d="M9 18h6M10 21h4M8.500 14.500a6 6 0 1 1 7 0c-.600.500-1 1.200-1 2h-5c0-.800-.400-1.500-1-2Z"/>';
 SVG.set = '<path d="M5.500 3h13v18h-13zM5.500 7h13"/>';
 SVG.note = '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>';
@@ -471,6 +480,12 @@ function info(c, o = {}) {
     number(c, o.wall),
     el(
       "div",
+      { className: "chips paintrow" },
+      c.image ? el("button", { className: "chip", onclick: () => go("paint/" + enc(c.id)) }, icon("paint"), "Paint this") : null,
+      wantChip(c),
+    ),
+    el(
+      "div",
       { className: "facts-line" },
       ...[
         o.line || c.why,
@@ -481,15 +496,40 @@ function info(c, o = {}) {
         .filter(Boolean)
         .map((t, i) => el("span", { className: !i && (o.line || c.why) ? "why" : "" }, t)),
     ),
-    c.image
-      ? el(
-          "div",
-          { className: "chips paintrow" },
-          el("button", { className: "chip", onclick: () => go("paint/" + enc(c.id)) }, icon("paint"), "Paint this"),
-        )
-      : null,
     admin ? gift(c) : null,
   );
+}
+/* For a card to look for, kept apart from the ones that are simply loved. */
+function wantChip(c) {
+  const isOn = () => wanted.some((x) => x.id === c.id);
+  const label = el("span"),
+    b = el("button", { className: "chip want" }, icon("want"), label);
+  const paint = (on) => {
+    b.setAttribute("aria-pressed", on);
+    label.textContent = on ? "Wanted" : "Want it";
+  };
+  const set = async (on) => {
+    paint(on);
+    b.disabled = true;
+    try {
+      wanted = (await api("plans", { want: { id: c.id, on } })).wanted;
+      if (!on) toast(c.name + " is off your Wanted list", "Undo", () => set(true));
+      else if (!keep("wantTold")) {
+        keep("wantTold", 1);
+        toast("Your Wanted list is in Loved");
+      }
+    } catch {
+      paint(!on);
+      toast("That didn't save. Check your connection and try again.");
+    }
+    b.disabled = false;
+  };
+  paint(isOn());
+  b.onclick = () => {
+    buzz(isOn() ? 6 : 14);
+    set(!isOn());
+  };
+  return b;
 }
 /* The number as Collectr and TCGplayer show it. Tapping copies "Latios 203/191", ready to paste there. */
 function number(c, wallToo) {
@@ -1214,11 +1254,130 @@ function segments(parts, holder, key) {
     holder.replaceChildren(parts[n][1]());
   };
   box.style.setProperty("--of", parts.length);
+  box.classList.toggle("tight", parts.length > 4);
   box.append(...parts.map(([t], i) => el("button", { role: "tab", textContent: t, onclick: () => pick(i) })));
   pick(Math.min(segs[key] || 0, parts.length - 1));
   return box;
 }
 const segs = {};
+/* The first few of a kind, and a button for the rest. With "tucked", everything starts behind the button. */
+const unfolded = new Set();
+function firstFew(what, items, toChip, key, tucked) {
+  const box = el("div", { className: "chips" }),
+    all = () => box.replaceChildren(...items.map(toChip)),
+    few = tucked ? 0 : 3;
+  key += what;
+  if (unfolded.has(key) || items.length <= few + 1) all();
+  else
+    box.append(
+      ...items.slice(0, few).map(toChip),
+      el(
+        "button",
+        {
+          className: "chip rest",
+          "aria-expanded": "false",
+          onclick: () => {
+            unfolded.add(key);
+            all();
+            box.children[few].focus({ preventScroll: true });
+          },
+        },
+        tucked ? items.length + " " + what : "More " + what,
+      ),
+    );
+  return box;
+}
+const plain = (t) => (t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/* The cards that have every one of these words in their name, artist, set or number. */
+function matching(cards, words) {
+  const all = plain(words).split(/\s+/).filter(Boolean);
+  return cards.filter((c) => {
+    const about = plain([c.name, c.native, c.artist, c.set, c.number, c.code].join(" "));
+    return all.every((w) => about.includes(w));
+  });
+}
+/* A list of saved cards, with a search box and an order once there are enough of them to get lost in. */
+const MANY = 20,
+  ORDERS = { new: "Newest", name: "Name", artist: "Artist", set: "Set" };
+let lookingFor = {}; // what was typed in each list
+function savedCards(cards, which) {
+  if (cards.length < MANY) return grid(cards, { key: which });
+  const remembered = which + "Order";
+  let order = ORDERS[keep(remembered)] ? keep(remembered) : "new",
+    typed = lookingFor[which] || "";
+  const by =
+    (...keys) =>
+    (a, b) => {
+      for (const k of keys) {
+        const [x, y] = [a[k] || "", b[k] || ""];
+        if (!x !== !y) return x ? -1 : 1; // whatever is missing goes last
+        const d = x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" });
+        if (d) return d;
+      }
+      return 0;
+    };
+  const sorts = { name: by("name", "set", "number"), artist: by("artist", "name"), set: by("set", "number") };
+  const out = el("div");
+  const draw = () => {
+    const found = matching(cards, typed),
+      say = found.length ? plural(found.length, "card") : "None of your " + which + " cards match that.";
+    if (sorts[order]) found.sort(sorts[order]);
+    lookingFor[which] = typed;
+    clear.hidden = !typed;
+    out.replaceChildren(
+      ...(typed.trim() ? [el("p", { className: "sum", role: "status" }, say)] : []),
+      grid(found, { key: which + order + typed }),
+    );
+  };
+  const box = el("input", {
+      type: "search",
+      placeholder: "Name, artist or set",
+      value: typed,
+      enterKeyHint: "search",
+      autocapitalize: "off",
+      autocomplete: "off",
+      spellcheck: false,
+      "aria-label": "Search your " + which + " cards",
+      oninput: () => {
+        typed = box.value;
+        draw();
+      },
+      onkeydown: (e) => e.key === "Enter" && box.blur(),
+    }),
+    clear = el(
+      "button",
+      {
+        className: "clear",
+        "aria-label": "Clear search",
+        onclick: () => {
+          box.value = typed = "";
+          draw();
+          box.focus();
+        },
+      },
+      icon("x"),
+    );
+  const chips = Object.entries(ORDERS).map(([id, name]) =>
+    el("button", {
+      className: "chip",
+      textContent: name,
+      "aria-pressed": id === order,
+      onclick: () => {
+        keep(remembered, (order = id));
+        chips.forEach((b, i) => b.setAttribute("aria-pressed", Object.keys(ORDERS)[i] === id));
+        draw();
+      },
+    }),
+  );
+  draw();
+  return el(
+    "div",
+    {},
+    el("div", { className: "field", style: "position:relative;top:0" }, icon("search"), box, clear),
+    el("div", { className: "chips orders", role: "group", "aria-label": "Order" }, ...chips),
+    out,
+  );
+}
 /* English cards first, with the other languages one tap away. */
 function tongues(en, more, counts, key) {
   const parts = [];
@@ -1506,7 +1665,6 @@ async function wall() {
         },
         ...list.map(([v, t]) =>
           el("button", {
-            "aria-selected": v === w[key],
             "aria-pressed": v === w[key],
             textContent: t,
             onclick: () => v !== w[key] && change({ [key]: v }),
@@ -1610,6 +1768,15 @@ const stockSeen = (r) => {
   why.stock = false;
   showDot();
 };
+/* What's new, once after each update (whats-new.js). Only on the main pages, so a tapped alert goes straight where it should. */
+async function announce() {
+  if (HOME[here] !== here) return;
+  try {
+    await (await import("/whats-new.js")).announce();
+  } catch {
+    // next time, then
+  }
+}
 const names = (l) => (l.length < 2 ? l[0] || "" : l.slice(0, -1).join(", ") + " and " + l.at(-1));
 async function lookOnOpen() {
   if (!tracked.length) return;
@@ -2505,7 +2672,7 @@ const OFFICE = {
           }),
         ),
         el("h2", {}, "Saved things"),
-        el("p", {}, "Loved cards, packs, tracked items, stores and your settings, in one file."),
+        el("p", {}, "Loved and wanted cards, binder pages, packs, tracked items, stores and your settings, in one file."),
         el(
           "div",
           { className: "chips", style: "margin-top:12px" },
@@ -2526,8 +2693,16 @@ function paintTools() {
   }
   return painting;
 }
+/* Binder pages are a separate file too (binder-pages.js). */
+const planner = () => import("/binder-pages.js");
 const pages = {
   discover,
+  async pages() {
+    return (await planner()).pages();
+  },
+  async page(id) {
+    return (await planner()).page(id);
+  },
   packs,
   wall,
   news,
@@ -2939,18 +3114,44 @@ const pages = {
       show(back(), el("h1", {}, name), el("p", {}, plural(cs.length, "illustration rare") + ", newest first"), grid(cs));
     };
   },
-  async loved() {
-    const [l, ns, pd, tools] = await Promise.all([api("loved"), api("notes"), api("paint").catch(() => ({ works: [] })), paintTools()]);
+  async loved(part) {
+    const asked = ["cards", "wanted", "artists", "painting"].indexOf(part);
+    if (asked >= 0 && came !== "back") segs.lovedPart = asked;
+    if (came !== "back") lookingFor = {};
+    const [l, ns, pd, tools, saved] = await Promise.all([
+      api("loved"),
+      api("notes"),
+      api("paint").catch(() => ({ works: [] })),
+      paintTools(),
+      api("plans").catch(() => ({ wanted, pages: [] })),
+    ]);
     loved = l;
+    wanted = saved.wanted;
     return () => {
-      const works = pd.works,
-        easel = () => tools.easel(works);
+      const easel = () => tools.easel(pd),
+        pagesRow = () =>
+          list(
+            tile(
+              "plan",
+              "Binder pages",
+              saved.pages.length ? plural(saved.pages.length, "page") + " planned" : "Plan how cards look together",
+              "pages",
+            ),
+          ),
+        wantedPart = () =>
+          el(
+            "div",
+            {},
+            pagesRow(),
+            wanted.length ? savedCards(wanted, "wanted") : note("Tap Want it on a card you're looking for, and it waits for you here."),
+          );
       const artists = {};
       for (const c of loved) if (c.artist) (artists[c.artist] = artists[c.artist] || []).push(c);
       const names = Object.keys(artists).sort((a, b) => artists[b].length - artists[a].length || a.localeCompare(b)),
         holder = el("div"),
         parts = [
-          ["Cards", () => grid(loved)],
+          ["Cards", () => (loved.length ? savedCards(loved, "loved") : note("Tap the heart on any card to keep it here."))],
+          ["Wanted", wantedPart],
           [
             "Artists",
             () =>
@@ -2994,8 +3195,8 @@ const pages = {
               ),
             ),
         ]);
-      parts.splice(2, 0, ["Painting", easel]);
-      if (!loved.length)
+      parts.splice(3, 0, ["Painting", easel]);
+      if (!loved.length && !wanted.length)
         return show(
           el("h1", {}, "Loved"),
           el(
@@ -3005,6 +3206,7 @@ const pages = {
             el("p", {}, "Tap the heart on any card to keep it here. You'll start seeing more from those artists, too."),
             el("button", { className: "btn main", textContent: "Find something to love", onclick: () => jump("#discover") }),
           ),
+          saved.pages.length ? pagesRow() : null,
           el("h2", {}, "Painting"),
           easel(),
           ...(ns.length ? [el("h2", {}, "Picked for you"), parts.at(-1)[1]()] : []),
@@ -3561,7 +3763,9 @@ const pages = {
                     a.only,
                     (v) => ({ only: v }),
                   ),
-                  a.gifted ? flick("Surprise cards", "When there's one waiting in your gallery", a.what.gift, (v) => ({ what: { gift: v } })) : null,
+                  a.gifted
+                    ? flick("Surprise cards", "When there's one waiting in your gallery", a.what.gift, (v) => ({ what: { gift: v } }))
+                    : null,
                 ),
                 el("h2", {}, "Quiet hours"),
                 list(flick("Quiet from 10 pm to 9 am", "Anything that comes in is saved for the morning", a.quiet, (v) => ({ quiet: v }))),
@@ -3811,6 +4015,12 @@ const pages = {
             icon("bulb"),
             el("span", { className: "grow" }, el("b", {}, "Show the tips again"), el("span", {}, "How to swipe and look closer")),
           ),
+          el(
+            "button",
+            { className: "item", onclick: async () => (await import("/whats-new.js")).again() },
+            icon("new"),
+            el("span", { className: "grow" }, el("b", {}, "What's new"), el("span", {}, "What changed in the last update")),
+          ),
         ),
         el("h2", {}, "Erase"),
         list(
@@ -3877,7 +4087,12 @@ const pages = {
         el("h2", {}, "Surprises"),
         list(
           row("love", "Surprise cards", gs.length ? plural(gs.length, "card") + " waiting" : "Nothing waiting", "gifts"),
-          row("bell", "Send a buzz", h.alerts ? "A few words, straight to the phone with alerts on" : "Needs phone alerts, which are off", "buzz"),
+          row(
+            "bell",
+            "Send a buzz",
+            h.alerts ? "A few words, straight to the phone with alerts on" : "Needs phone alerts, which are off",
+            "buzz",
+          ),
         ),
         el("h2", {}, "What's shown"),
         list(
@@ -3998,6 +4213,7 @@ const pages = {
             setsTab.hidden ? null : tile("set", "Your sets", "Your real cards, closest to finished first", "sets"),
             tile("wall", "Browse lots at once", "A shuffled wall of cards", "wall"),
             tile("join", "Art that joins up", "Cards that make one bigger picture", "joined"),
+            tile("plan", "Binder pages", "Plan how cards look together", "pages"),
             tile("all", "Every set", "English, Japanese and Chinese", "allsets"),
           ),
           el("h2", {}, "Illustration rares by type"),
@@ -4026,23 +4242,21 @@ const pages = {
           const far = ["jp", "cn", "tw"].filter((k) => (r.counts || {})[k]);
           if (!r.cards.length && !r.artists.length && !r.sets.length && !far.length)
             return out.replaceChildren(note("Nothing matches “" + v + "”. Try part of the name."));
+          // Sets wait behind a button when there are cards to show, unless this is a set's whole name
+          const tucked = (r.cards.length || far.length) && !r.sets.some((s) => plain(s.name) === plain(v)),
+            toArtist = (n) => el("button", { className: "chip", textContent: n, onclick: () => go("artist/" + enc(n)) }),
+            toSet = (s) =>
+              el("button", {
+                className: "chip",
+                textContent: s.name + (s.lang ? " (" + flag(s.lang) + ")" : ""),
+                onclick: () => go("set/" + enc(s.id)),
+              });
           out.replaceChildren(
-            ...(r.artists.length ? [el("h2", {}, "Artists"), chips(r.artists)] : []),
+            ...(r.artists.length ? [el("h2", {}, "Artists"), firstFew("artists", r.artists, toArtist, v)] : []),
             ...(r.sets.length
-              ? [
-                  el("h2", {}, "Sets"),
-                  el(
-                    "div",
-                    { className: "chips" },
-                    ...r.sets.map((s) =>
-                      el("button", {
-                        className: "chip",
-                        textContent: s.name + (s.lang ? " (" + flag(s.lang) + ")" : ""),
-                        onclick: () => go("set/" + enc(s.id)),
-                      }),
-                    ),
-                  ),
-                ]
+              ? tucked && r.sets.length > 1
+                ? [el("div", { className: "tucked" }, firstFew("matching sets", r.sets, toSet, v, true))]
+                : [el("h2", {}, "Sets"), firstFew("sets", r.sets, toSet, v)]
               : []),
             ...tongues(r.cards, r.more, r.counts, "found"),
           );
@@ -4245,6 +4459,8 @@ const HOME = {
   instock: "news",
   paint: "loved",
   papersizes: "loved",
+  pages: "loved",
+  page: "loved",
 };
 let home = "discover",
   depth = 0,
@@ -4406,6 +4622,9 @@ Promise.allSettled([
   api("loved").then((l) => {
     loved = l;
   }),
+  api("plans").then((s) => {
+    wanted = s.wanted;
+  }),
   api("tracked").then((l) => {
     tracked = l;
   }),
@@ -4414,6 +4633,7 @@ Promise.allSettled([
   }),
 ])
   .then(route)
+  .then(announce)
   .then(() => setTimeout(lookOnOpen, 900));
 api(newsAt())
   .then(dot)

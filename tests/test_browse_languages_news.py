@@ -5,7 +5,9 @@ import stand_in_sites as M
 shutil.rmtree("e", ignore_errors=True)
 os.makedirs("e/world")
 if not os.path.isdir("tests/catalogue"):
-    raise SystemExit("Skipped: this one needs copies of the card lists in tests/catalogue, which aren't in the repo because other people made them.")
+    raise SystemExit(
+        "Skipped: this one needs copies of the card lists in tests/catalogue, which aren't in the repo because other people made them."
+    )
 for f in os.listdir("tests/catalogue"):
     if f != "artists.json":
         shutil.copy("tests/catalogue/" + f, "e/world/" + f)

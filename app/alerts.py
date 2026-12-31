@@ -69,9 +69,7 @@ def post(d, m):
     body = {"topic": d["topic"], "title": m["title"], "message": m["text"], "tags": [m["tag"]], "priority": 3}
     if m.get("click"):
         body["click"] = m["click"]
-    req = urllib.request.Request(
-        SERVER, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "CardGallery/6.0"}
-    )
+    req = urllib.request.Request(SERVER, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "CardGallery/6.0"})
     with urllib.request.urlopen(req, timeout=15) as r:
         r.read(100_000)
 

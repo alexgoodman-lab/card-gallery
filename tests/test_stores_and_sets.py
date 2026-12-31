@@ -4,7 +4,9 @@ from playwright.sync_api import sync_playwright
 shutil.rmtree("n", ignore_errors=True)
 os.makedirs("n/world")
 if not os.path.isdir("tests/catalogue"):
-    raise SystemExit("Skipped: this one needs copies of the card lists in tests/catalogue, which aren't in the repo because other people made them.")
+    raise SystemExit(
+        "Skipped: this one needs copies of the card lists in tests/catalogue, which aren't in the repo because other people made them."
+    )
 for f in os.listdir("tests/catalogue"):
     shutil.copy("tests/catalogue/" + f, "n/world/" + f)
 A = "127.0.0.1:9911"

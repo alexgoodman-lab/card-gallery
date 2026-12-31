@@ -113,9 +113,13 @@ ok(
 n = len(got)
 A.tick(lambda: [{"name": "Flowing Fists", "date": D(0), "lang": "en"}])
 ok("not repeated", len(got) == n)
+d = A.load()
+d["day"] = ["", 0]  # changing the time zone above can move it to another day, so count from here
+A.save(d)
+n = len(got)
 for i in range(60):
     A.restocks([ev("s%d" % i)])
-ok("never more than 40 in a day: %d" % len(got), len(got) <= 41)
+ok("never more than 40 in a day: %d" % (len(got) - n), 38 <= len(got) - n <= 41)
 import track as K
 
 d = A.load()
@@ -203,7 +207,7 @@ try:
                 device_scale_factor=2,
                 has_touch=True,
                 is_mobile=True,
-                timezone_id="America/Vancouver",
+                timezone_id="America/Los_Angeles",
                 color_scheme="dark" if dark else "light",
             )
             q = c.new_page()

@@ -8,8 +8,10 @@ import { centimetres as cm, chip, chipRow, closeSheet, heading, hint, openSheet 
 const HOLD_MS = 480; // how long a press counts as "hold"
 
 class Easel {
-  constructor(works) {
+  constructor({ works, gone = [] }) {
     this.works = works;
+    this.gone = gone; // removed in the last 30 days
+    this.goneOpen = false;
     this.chosen = null; // a Set of ids while they're selecting several, otherwise null
     this.box = el("div", { className: "works" });
     this.bar = el("div", { className: "dock workbar", hidden: true });
@@ -22,13 +24,18 @@ class Easel {
   async catchUp() {
     try {
       await flush();
-      const { works } = await api("paint");
-      if (!this.box.isConnected || this.chosen || JSON.stringify(works) === JSON.stringify(this.works)) return;
-      this.works = works;
-      this.render();
+      const { works, gone } = await api("paint");
+      if (!this.box.isConnected || this.chosen || JSON.stringify([works, gone]) === JSON.stringify([this.works, this.gone])) return;
+      this.show({ works, gone });
     } catch {
       // the list they have is fine
     }
+  }
+
+  show({ works, gone }) {
+    this.works = works;
+    this.gone = gone;
+    this.render();
   }
 
   render() {
@@ -48,26 +55,44 @@ class Easel {
       ].filter(Boolean),
       ...group("Drafts", drafts),
       ...group("Finished", finished),
+      ...(this.gone.length && !this.chosen ? [this.removed()] : []),
       this.bar,
     );
     this.renderBar();
+  }
+
+  /** Paintings removed in the last 30 days, folded away at the bottom. */
+  removed() {
+    const days = (n) => (n === 1 ? "1 day left" : n + " days left");
+    return el(
+      "details",
+      { className: "more removed", open: this.goneOpen, ontoggle: (event) => (this.goneOpen = event.currentTarget.open) },
+      el("summary", {}, el("b", {}, "Recently removed"), el("span", {}, `${plural(this.gone.length, "painting")}, kept for 30 days`)),
+      el(
+        "div",
+        { className: "grid" },
+        ...this.gone.map((work) =>
+          el(
+            "div",
+            { className: "workbox" },
+            dress(el("div", { className: "thumb work" }), work),
+            el("div", { className: "workname" }, el("span", {}, work.card.name, el("small", {}, days(work.days)))),
+            el(
+              "button",
+              { className: "chip", "aria-label": "Put back " + work.card.name, onclick: () => this.send({ undo: [work.id] }, "It's back") },
+              "Put back",
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /* ----- one painting ----- */
 
   tile(work) {
     const { name } = work.card;
-    const button = el("button", { className: "thumb work", "aria-label": `${name}, ${work.done ? "finished" : "draft"}` });
-    if (work.photo) {
-      button.append(el("img", { src: work.photo, alt: "", loading: "lazy", draggable: false }));
-      button.classList.add("photo");
-    } else {
-      const drawing = drawingOf(work.tile);
-      if (drawing) {
-        button.append(drawing);
-        button.classList.add("drawn");
-      } else pic(button, work.card, "low");
-    }
+    const button = dress(el("button", { className: "thumb work", "aria-label": `${name}, ${work.done ? "finished" : "draft"}` }), work);
     if (this.chosen) button.setAttribute("aria-pressed", this.chosen.has(work.id));
 
     // Holding a finger on it, or a right-click, opens the same menu as the dots.
@@ -139,7 +164,7 @@ class Easel {
         row("all", work.photo ? "Change the photo" : "Add a photo of the real thing", "Shows in Finished", () => this.addPhoto(work)),
         row("copy", "Make a copy", "Try another version and keep this one", () => this.send({ copy: work.id }, "Copy made")),
         row("note", "Rename", "", () => this.rename(work)),
-        row("x", "Remove", "You can undo it", () => this.remove([work.id]), "item red"),
+        row("x", "Remove", "Kept for 30 days in Recently removed", () => this.remove([work.id]), "item red"),
       ),
       el(
         "div",
@@ -153,9 +178,7 @@ class Easel {
   async send(change, said, undo) {
     try {
       await flush();
-      const { works } = await api("paint", change);
-      this.works = works;
-      this.render();
+      this.show(await api("paint", change));
       if (undo) toast(said, "Undo", () => this.send(undo, "Back again"));
       else toast(said);
     } catch (error) {
@@ -164,9 +187,8 @@ class Easel {
   }
 
   addPhoto(work) {
-    choosePicture(work.id, ({ works }) => {
-      this.works = works;
-      this.render();
+    choosePicture(work.id, (answer) => {
+      this.show(answer);
       toast("It's in Finished now");
     });
   }
@@ -232,7 +254,20 @@ class Easel {
   }
 }
 
-export const easel = (works) => new Easel(works).box;
+export const easel = (paintings) => new Easel(paintings).box;
+
+/** Puts a painting's picture in its box: the finished photo, or its small line drawing, or else the card. */
+function dress(box, work) {
+  const drawing = work.photo ? null : drawingOf(work.tile);
+  if (work.photo) {
+    box.append(el("img", { src: work.photo, alt: "", loading: "lazy", draggable: false }));
+    box.classList.add("photo");
+  } else if (drawing) {
+    box.append(drawing);
+    box.classList.add("drawn");
+  } else pic(box, work.card, "low");
+  return box;
+}
 
 /** The small line drawing saved with a painting: "width height|outline path|border path". */
 function drawingOf(tile) {
@@ -259,7 +294,7 @@ export async function papersizes() {
     try {
       const answer = await api("paint", { size });
       if (current) current.sizes = answer.sizes;
-      toast(said);
+      if (said) toast(said);
       return answer.sizes;
     } catch (error) {
       toast(error.say || "That didn't save. Try again.");
@@ -285,12 +320,21 @@ export async function papersizes() {
     if (!saved) return;
     if (!cameFromDesk) return route();
     // They came here to paint on it, so choose it and go straight back.
+    current.remember("size");
     current.paintOn(saved.at(-1).id);
     save();
     history.back();
   };
   const remove = async (size) => {
-    if (await saveSize({ id: size.id, off: true }, size.name + " removed")) route();
+    if (!(await saveSize({ id: size.id, off: true }, ""))) return;
+    if (current && current.state.surface === size.id && !current.state.space) {
+      current.state.space = { name: size.name, w: size.w, h: size.h };
+      save();
+    }
+    route();
+    toast(size.name + " removed. Paintings that use it stay the same.", "Undo", async () => {
+      if ((await saveSize({ ...size }, size.name + " is back")) && /^(papersizes|paint\/)/.test(here)) route();
+    });
   };
 
   return () =>

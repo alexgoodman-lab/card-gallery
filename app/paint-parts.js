@@ -14,6 +14,16 @@ export const chipRow = (...chips) => el("div", { className: "chips" }, ...chips)
 export const heading = (text) => el("h2", {}, text);
 export const hint = (text) => el("p", { className: "sum" }, text);
 
+/** One line that only shows while some of the art is off the edge. */
+export function cutOff(painting) {
+  const line = el("p", { className: "sum cutoff", role: "status" });
+  line.check = () => {
+    line.textContent = painting.isCutOff ? "Part of the art is off the edge and won't print." : "";
+  };
+  line.check();
+  return line;
+}
+
 /** A row with an on and off switch. */
 export function switchRow(title, detail, on, change) {
   const row = el(

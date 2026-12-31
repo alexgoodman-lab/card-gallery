@@ -320,8 +320,12 @@ def build():
         tops = collections.Counter(m.group(1) for i in s["cards"] if (m := re.match(r"^\w+/(\d+)$", c2[i]["number"])))
         s["official"] = int(tops.most_common(1)[0][0]) if tops else 0
     with lock:
-        cards.clear(), sets.clear()
-        cards.update(c2), sets.update(s2)
+        # Never empty them first: someone could be looking at a card right now
+        sets.update(s2), cards.update(c2)
+        for old in [i for i in cards if i not in c2]:
+            del cards[old]
+        for old in [i for i in sets if i not in s2]:
+            del sets[old]
     use_artists()
 
 

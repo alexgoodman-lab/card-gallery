@@ -8,6 +8,7 @@
  *   paint-print.js      the Print tab, the printed pages and the Photoshop files
  *   paint-easel.js      the Painting list in Loved, and sizes to paint on
  *   paint-pictures.js   bringing in pictures of their own
+ *   paint-straighten.js  straightening a photo taken at an angle
  *   paint-work.js       one painting: its characters, lines, placement, undo and saving
  *   paint-lines.js      the maths that turns pictures into lines
  *   paint-worker.js     runs the slow part of that maths in the background

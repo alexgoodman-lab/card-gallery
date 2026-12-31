@@ -69,7 +69,9 @@ ok(
 shutil.rmtree("n", ignore_errors=True)
 os.makedirs("n/world")
 if not os.path.isdir("tests/catalogue"):
-    raise SystemExit("Skipped: this one needs copies of the card lists in tests/catalogue, which aren't in the repo because other people made them.")
+    raise SystemExit(
+        "Skipped: this one needs copies of the card lists in tests/catalogue, which aren't in the repo because other people made them."
+    )
 for f in os.listdir("tests/catalogue"):
     shutil.copy("tests/catalogue/" + f, "n/world/" + f)
 A = "127.0.0.1:9911"
@@ -169,7 +171,7 @@ try:
     with sync_playwright() as pw:
         br = pw.chromium.launch()
         c = br.new_context(
-            viewport={"width": 393, "height": 759}, device_scale_factor=2, has_touch=True, is_mobile=True, timezone_id="America/Vancouver"
+            viewport={"width": 393, "height": 759}, device_scale_factor=2, has_touch=True, is_mobile=True, timezone_id="America/Los_Angeles"
         )
         q = c.new_page()
         q.on("pageerror", lambda e: errs.append(str(e)))
@@ -285,7 +287,7 @@ try:
             device_scale_factor=2,
             has_touch=True,
             is_mobile=True,
-            timezone_id="America/Vancouver",
+            timezone_id="America/Los_Angeles",
             accept_downloads=True,
         )
         q = c2.new_page()
@@ -388,7 +390,7 @@ try:
         tx = json.dumps(B)
         ok(
             "backup holds saved things, no secrets: " + dl.value.suggested_filename,
-            set(B) == {"loved", "packs", "tracked", "stores", "real cards", "settings", "painting"}
+            set(B) == {"loved", "packs", "tracked", "stores", "real cards", "settings", "painting", "wanted and binder pages"}
             and "card-gallery-" not in tx
             and k not in tx,
         )
